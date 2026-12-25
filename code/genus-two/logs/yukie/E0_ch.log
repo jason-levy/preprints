@@ -1,0 +1,5 @@
+twisted=False K_ch=False:  F_L=0.282842712475  D1=-0.172693912190073  E0=0.177821152394584  rescheck=0.0,-1.08e-30
+twisted=False K_ch=True :  F_L=1.1313708499  D1=-0.690775648760292  E0=0.93678144533171  rescheck=0.0,-4.54e-30
+twisted=True  K_ch=False:  F_L=0.282842712475  D1=-0.172693912190073  E0=0.146926812269972  rescheck=0.0,-1.08e-30
+twisted=True  K_ch=True :  F_L=1.1313708499  D1=-0.690775648760292  E0=0.790555312554387  rescheck=0.0,-4.34e-30
+Thm log1 Gaussian D1^c = (5 sqrt2/32)(gamma - log 4pi) e0 with e0 = 2/5: -0.172693912190073

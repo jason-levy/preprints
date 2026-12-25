@@ -1,0 +1,2288 @@
+\documentclass[11pt]{article}
+\usepackage[margin=2.6cm]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{fancyvrb}
+\usepackage{xcolor}
+\usepackage{booktabs,longtable}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\newfontfamily\leanfont{DejaVu Sans Mono}[Scale=0.80]
+\usepackage{newunicodechar}
+\newfontfamily\fallbackfont{FreeMono}[Scale=0.85]
+\newunicodechar{ℓ}{{\fallbackfont ℓ}}
+\DefineVerbatimEnvironment{lean}{Verbatim}{formatcom=\leanfont,frame=leftline,framerule=0.6pt,rulecolor=\color{gray!60},xleftmargin=1em,fontsize=\small}
+\newcommand{\lc}[1]{{\leanfont #1}}
+\newtheorem{theorem}{Theorem}
+\newtheorem*{theorem*}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\R}{\mathbb{R}}\newcommand{\Q}{\mathbb{Q}}\newcommand{\Z}{\mathbb{Z}}\newcommand{\N}{\mathbb{N}}
+\newcommand{\la}{\langle}\newcommand{\ra}{\rangle}
+\newcommand{\p}{\mathfrak p}\newcommand{\f}{\mathfrak f}\newcommand{\aaa}{\mathfrak a}
+\newcommand{\Td}{\mathrm{Td}}
+\title{A Lean~4 formalization of the two-dimensional\\ local Euler--Maclaurin formula of Berline--Vergne,\\ for arbitrary complement maps}
+\author{Formalization notes}
+\date{}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We describe a complete, \texttt{sorry}-free Lean~4/Mathlib formalization of the local
+Euler--Maclaurin formula of N.~Berline and M.~Vergne (\emph{Local Euler--Maclaurin formula for
+polytopes}, Thm.~5.2) for rational convex polygons in $\R^2$, with the paper's orthogonal
+projection replaced by an arbitrary complement map. Along the way we formalize Brion's theorem
+(discrete and integral, Thm.~3.5), the two-dimensional case of the analyticity of $\mu$
+(Prop.~4.9) and of the exponential identity Thm.~4.11(e). As an application we prove
+$\sum_v\mu_v=1$ for lattice polygons and every complement map, and deduce Pick's theorem with
+the boundary lattice-point count. The document is written for a reader
+who knows the paper; every statement is accompanied by the verbatim Lean statement (extracted
+mechanically from the source, with proofs replaced by ``\lc{…}''), its file and line. References such as ``eq.~(defmu-induction)'' are to the \verb|\label| names in
+the authors' \TeX{} source of the paper.
+\end{abstract}
+
+\tableofcontents
+
+%======================================================================
+\section{Summary}
+
+\paragraph{The main theorem.}
+Let $P\subset\R^2$ be a convex polygon with rational vertices $v_i$ ($i\in\Z/n$, counterclockwise,
+no three collinear), edges $e_i=v_{i+1}-v_i$, and let $c$ be a \emph{complement map}: for every
+rational line $\R u$ a transverse vector $c(u)$. Then for every polynomial $h\in\R[x_0,x_1]$,
+\begin{equation}\label{eq:main}
+\sum_{x\in P\cap\Z^2} h(x)\;=\;\int_P h\,dx\;+\;\sum_i \ell_i\int_0^1\big(D(\mu_{e_i})h\big)(v_i+s e_i)\,ds
+\;+\;\sum_i \big(D(\mu_{v_i})h\big)(v_i),
+\end{equation}
+where $\ell_i$ is the lattice length of $e_i$ (so $\ell_i\int_0^1 g(v_i+se_i)\,ds=\int_{e_i}g\,dm_{e_i}$
+with the lattice-normalized measure of the paper), $\mu_{e_i}$, $\mu_{v_i}$ are the functions $\mu$
+of the transverse cones along the edge $e_i$ and at the vertex $v_i$ (defined with the complement
+map $c$ in place of the orthogonal projection), and $D(\mu)$ is the constant coefficient
+differential operator with symbol $\mu$. In Lean this is \lc{Brion2D.Polygon.local\_EM}:
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 365:}
+\begin{lean}
+/-- **The local Euler–Maclaurin formula** for a rational polygon `P` and any complement map
+(Berline–Vergne, Theorem 5.2, in dimension 2). For every real polynomial `h`,
+`∑_{x ∈ P ∩ ℤ²} h(x) = ∫_P h + ∑ᵢ ℓᵢ ∫₀¹ (D(μ_{eᵢ}) h)(vᵢ + s eᵢ) ds + ∑ᵢ (D(μ_{vᵢ}) h)(vᵢ)`. -/
+theorem local_EM (h : A) :
+    ∑ x ∈ P.latPts, MvPolynomial.eval (pt (cR x)) h =
+      (∫ y in P.toReal.carrier, MvPolynomial.eval (pt y) h) +
+      ∑ i, P.len i * (∫ s in (0 : ℝ)..1,
+        MvPolynomial.eval (pt (P.toReal.v i + s • P.toReal.e i)) (Dop (P.muEG cm i) h)) +
+      ∑ i, MvPolynomial.eval (pt (P.toReal.v i)) (Dop (P.muV cm i) h) := …
+\end{lean}
+
+
+\paragraph{List of formalized results.}
+\begin{center}
+\small
+\begin{tabular}{llll}
+\toprule
+& statement & paper & Lean name\\
+\midrule
+A & Brianchon--Gram identity for polygons & (used in 3.5) & \lc{Polygon.indicator\_identity}\\
+B & Brion, lattice points, in $\Q(z_1,z_2)$ & Thm.~3.5 & \lc{Polygon.brion}, \lc{brion\_explicit}\\
+C & Brion, integrals, formal & Thm.~3.5 & \lc{Polygon.mom\_brion}\\
+E & $\mu_v$ is a power series & Prop.~4.9 & \lc{Polygon.mu\_vertex\_analytic}\\
+F & exponential local E--M & Thm.~4.11(e) & \lc{Polygon.exp\_EM}\\
+G & local Euler--Maclaurin & Thm.~5.2 & \lc{Polygon.local\_EM}\\
+M & $\sum_i\mu_{v_i}=1$ for lattice polygons & (cf.\ Prop.~4.7) & \lc{Polygon.sum\_muV}\\
+N & $\sum_i\mu_{v_i}(0)$ independent of $c$ (rational $P$) & & \lc{Polygon.cornerSum\_indep}\\
+P & Pick's theorem, via any complement map & (Thm.~5.2, $h=1$) & \lc{Polygon.pick\_boundary\_of\_cm}\\
+Q & $\#(\partial P\cap\Z^2)=\sum_i\ell_i$ & & \lc{Polygon.card\_bdPts}\\
+U & closed form of $\mu_v$, unimodular vertex & \S7, (25)$^*$ & \lc{Polygon.muV\_unimodular}\\
+V & $\mu_v(0)$, unimodular vertex & \S7, (26)$^*$ & \lc{Polygon.constCoeff\_muV\_unimodular}\\
+\bottomrule
+\end{tabular}
+\end{center}
+All results are in dimension $2$, for rational polygons (C holds for all real polygons;
+M, P and Q for polygons with vertices in $\Z^2$; U and V at vertices whose tangent cone is
+unimodular). ${}^*$Equation numbers of arXiv:math/0507256v3. Brion's theorem in all three settings (B, C, and the version in \lc{KK} used for F) is an
+instance of one abstract statement (\S\ref{sec:method}).
+
+\paragraph{Trust base.} \lc{\#print axioms} for each of
+\lc{brion}, \lc{mom\_brion}, \lc{mu\_vertex\_analytic}, \lc{exp\_EM},
+\lc{local\_EM}, \lc{sum\_muV}, \lc{cornerSum\_indep}, \lc{pick\_boundary\_of\_cm},
+\lc{card\_bdPts}, \lc{muV\_unimodular}, \lc{constCoeff\_muV\_ofScalarProduct} reports exactly \lc{[propext, Classical.choice, Quot.sound]}, the standard axioms
+of Lean/Mathlib. There is no \texttt{sorry} anywhere in the project. The project builds with
+toolchain \lc{leanprover/lean4:v4.37.0-rc1} and Mathlib commit
+\lc{8022e4db60a0ecf6bdf1168e1dcb3d6e07497b2a}.
+
+\paragraph{Fully elaborated statements.} The following is the verbatim output of
+\lc{\#check} and \lc{\#print axioms} on the main results (run against the final build; long lines are wrapped):
+
+\begin{lean}
+@Polygon.pick_boundary_of_cm : ∀ {n : ℕ} [inst : NeZero n] {P : Polygon ℚ n} (cm : ComplementMap),
+  P.IsLattice → ↑P.latPts.card = (∫ (x : ℝ × ℝ) in P.toReal.carrier, 1) + ↑P.bdPts.card / 2 + 1
+@Polygon.card_bdPts : ∀ {n : ℕ} [inst : NeZero n] {P : Polygon ℚ n}, P.IsLattice → ↑P.bdPts.card =
+    ∑ i, P.len i
+@Polygon.pick_of_cm : ∀ {n : ℕ} [inst : NeZero n] {P : Polygon ℚ n} (cm : ComplementMap),
+  P.IsLattice → ↑P.latPts.card = (∫ (x : ℝ × ℝ) in P.toReal.carrier, 1) + 1 / 2 * ∑ i, P.len i + 1
+@Polygon.cornerSum_eq : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℚ n) (cm : ComplementMap),
+  P.cornerSum cm =
+    (↑P.latPts.card - ∫ (x : ℝ × ℝ) in P.toReal.carrier, 1) - ∑ i, P.len i * (PowerSeries.coeff 0)
+        (Bser (P.tau i))
+@Polygon.cornerSum_indep : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℚ n) (cm cm' : ComplementMap),
+  P.cornerSum cm = P.cornerSum cm'
+@Polygon.cornerSum_lattice : ∀ {n : ℕ} [inst : NeZero n] {P : Polygon ℚ n} (cm : ComplementMap),
+  P.IsLattice → P.cornerSum cm = 1
+@Polygon.bdPts : {n : ℕ} → [inst : NeZero n] → Polygon ℚ n → Finset Lat
+Polygon.sum_muV : ∀ (cm : ComplementMap) {n : ℕ} [inst : NeZero n] {P : Polygon ℚ n}, P.IsLattice
+    → ∑ i, P.muV cm i = 1
+muK_subdiv : ∀ (cm : ComplementMap) {a b c : Lat},
+  c.1.gcd c.2 = 1 →
+    0 < detZ a b → 0 < detZ a c → 0 < detZ c b → muK cm a b = muK cm a c + muK cm c b -
+        (algebraMap PS KK) (betaS c)
+muK_halfPlane : ∀ (cm : ComplementMap) {u v : Lat},
+  v.1.gcd v.2 = 1 → 0 < detZ u v → muK cm u v + muK cm v (-u) = (algebraMap PS KK) (betaS v)
+@Polygon.muV_unimodular : ∀ {n : ℕ} [inst : NeZero n] {P : Polygon ℚ n} (cm : ComplementMap) {i :
+    ZMod n},
+  P.IsUnimodular i →
+    (algebraMap PS KK) (P.muV cm i) =
+      (algebraMap PS KK) (E (P.tau (i - 1) • P.aR i + P.tau i • P.bR i)) /
+              (algebraMap PS KK) ((1 - E (P.bR i)) * (1 - E (P.aR i))) +
+            (algebraMap PS KK) (P.muEG cm i) / (algebraMap PS KK) (tl (P.aR i)) +
+          (algebraMap PS KK) (P.muEG cm (i - 1)) / (algebraMap PS KK) (tl (P.bR i)) -
+        1 / ((algebraMap PS KK) (tl (P.aR i)) * (algebraMap PS KK) (tl (P.bR i)))
+@Polygon.constCoeff_muV_ofScalarProduct : ∀ {n : ℕ} [inst : NeZero n] {P : Polygon ℚ n} (Q :
+    ScalarProduct)
+  {i : ZMod n},
+  P.IsUnimodular i →
+    ((PowerSeries.coeff 0) (P.muV (ComplementMap.ofScalarProduct Q) i)).coeff 0 =
+      (1 / 2 - P.tau (i - 1)) * (1 / 2 - P.tau i) +
+          ↑(Q.form (toQ (P.va i)) (toQ (P.vb i)) / Q.form (toQ (P.va i)) (toQ (P.va i))) *
+            (1 / 12 - P.tau i / 2 + P.tau i ^ 2 / 2) +
+        ↑(Q.form (toQ (P.va i)) (toQ (P.vb i)) / Q.form (toQ (P.vb i)) (toQ (P.vb i))) *
+          (1 / 12 - P.tau (i - 1) / 2 + P.tau (i - 1) ^ 2 / 2)
+@Polygon.local_EM : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℚ n) (cm : ComplementMap) (h : A),
+  ∑ x ∈ P.latPts, (MvPolynomial.eval (pt (cR x))) h =
+    ((∫ (y : ℝ × ℝ) in P.toReal.carrier, (MvPolynomial.eval (pt y)) h) +
+        ∑ i,
+          P.len i *
+            ∫ (s : ℝ) in 0..1, (MvPolynomial.eval (pt (P.toReal.v i + s • P.toReal.e i))) (Dop
+                (P.muEG cm i) h)) +
+      ∑ i, (MvPolynomial.eval (pt (P.toReal.v i))) (Dop (P.muV cm i) h)
+@Polygon.exp_EM : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℚ n) (cm : ComplementMap),
+  ∑ x ∈ Set.Finite.toFinset ⋯, E (cR x) =
+    mom (indR P.toReal.carrier) + ∑ i, P.muEG cm i * P.Me i + ∑ i, E (P.toReal.v i) * P.muV cm i
+@Polygon.mu_vertex_analytic : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℚ n) (cm : ComplementMap)
+    (i : ZMod n),
+  ∃ μ, Graded μ ∧ P.Psi cm linG i = PowerSeries.X ^ 2 * PowerSeries.C (linG (P.aR i) * linG (P.bR
+      i)) * μ
+@Polygon.mom_brion : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℝ n),
+  (algebraMap PS KK) (mom (indR P.carrier)) =
+    ∑ i,
+      (algebraMap PS KK) (PowerSeries.C (MvPolynomial.C (P.D i)) * E (P.v i)) /
+        (algebraMap PS KK) (tl (P.e i) * tl (-P.e (i - 1)))
+@Polygon.brion : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℚ n),
+  genFun.val (ind P.carrier) = ∑ i, genFun.val (ind (P.cone i))
+@Polygon.indicator_identity : ∀ {K : Type u_1} [inst : Field K] [inst_1 : LinearOrder K]
+  [inst_2 : IsStrictOrderedRing K] {n : ℕ} [inst_3 : NeZero n] (P : Polygon K n) (x : K × K),
+  chi P.carrier x = ∑ i, chi (P.cone i) x - ∑ i, chi (P.halfPlane i) x + 1
+@DiffVal.val_brion : ∀ {G : Type u_1} {R : Type u_2} {F : Type u_3} [inst : AddCommGroup G]
+    [inst_1 : CommRing R]
+  [inst_2 : Field F] (V : DiffVal G R F) {ι : Type u_4} [inst_3 : Fintype ι] {fP : G → R} {C H : ι
+      → G → R},
+  (fP = ∑ i, C i - ∑ i, H i + fun x => 1) →
+    (∀ (i : ι), V.Adm (C i)) →
+      (∀ (i : ι), ∃ v, V.ok v ∧ diff v (H i) = 0) → ∀ {v₀ : G}, V.ok v₀ → V.val fP = ∑ i, V.val (C
+          i)
+@Polygon.brion_val : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℚ n) {F : Type u_1} [inst_1 : Field
+    F] (φ : LP →+* F)
+  (hφ : ∀ (v : Lat), v ≠ 0 → φ (1 - zz v) ≠ 0),
+  (latVal φ hφ).val (ind P.carrier) = ∑ i, (latVal φ hφ).val (ind (P.cone i))
+'Brion2D.Polygon.pick_boundary_of_cm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.card_bdPts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.cornerSum_indep' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.sum_muV' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.local_EM' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.exp_EM' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.mu_vertex_analytic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.mom_brion' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.brion' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.muV_unimodular' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.constCoeff_muV_ofScalarProduct' depends on axioms: [propext, Classical.choice,
+    Quot.sound]
+\end{lean}
+
+\paragraph{Reading the excerpts.} Excerpts below are copied mechanically from the source with
+proofs replaced by ``\lc{…}''. Declarations inside \lc{namespace Polygon} take the section
+variables \lc{\{n : ℕ\} [NeZero n] (P : Polygon ℚ n) (cm : ComplementMap)} (in
+\lc{Polygon.lean} and the first part of \lc{Boundary.lean}: \lc{Polygon K n} over an ordered
+field; in \lc{RealPolygon.lean}, \lc{FormalInt.lean}: \lc{Polygon ℝ n}; in parts of
+\lc{Pick.lean} and \lc{Boundary.lean} \lc{P} is implicit). Declarations in
+\lc{namespace DiffVal} take \lc{(V : DiffVal G R F)}. All variables appear explicitly in the
+\lc{\#check} output above.
+
+\paragraph{Files.}
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\lc{Polygon.lean} & determinant, polygons over an ordered field, Brianchon--Gram\\
+\lc{DiffVal.lean} & difference operators, abstract difference-operator valuations, abstract Brion\\
+\lc{GenFun.lean} & Laurent polynomials, lattice-sum valuations, $S$ in $\Q(z_1,z_2)$\\
+\lc{Brion.lean} & integer lattice data, primitive boxes, \lc{box\_sum}, lattice Brion (B)\\
+\lc{RealPolygon.lean} & pairing, parallelograms, real tangent cones and their boxes\\
+\lc{Complement.lean} & complement maps, the scalar product case\\
+\lc{Formal.lean} & graded series $A[[t]]$, Bernoulli and Todd series, residue lemmas\\
+\lc{Mu.lean} & $\mu_e$, $\Psi_v$, analyticity (E)\\
+\lc{FormalInt.lean} & moment series, formal integral Brion (C)\\
+\lc{ExpEM.lean} & $S$ in \lc{KK}, vertex recursion, exponential E--M (F)\\
+\lc{EM.lean} & differential operators, extraction, local E--M (G)\\
+\lc{Pick.lean} & $\mu$ of lattice cones at $0$, (S) and (H), M, N, Pick with $\sum_i\ell_i$\\
+\lc{Boundary.lean} & half-open edges, boundary count (Q), Pick with $\#(\partial P\cap\Z^2)$ (P)\\
+\lc{Unimodular.lean} & the closed form of $\mu_v$ at a unimodular vertex (U, V)\\
+\lc{Example.lean} & the triangle of Example 7.4 is a \lc{Polygon} (sanity check of hypotheses)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%======================================================================
+\section{Setting and dictionary}
+
+\subsection{Polygons}
+Throughout, $\det(a,b)=a_1b_2-a_2b_1$.
+
+\noindent{\footnotesize\texttt{Brion2D/Polygon.lean}, line 33:}
+\begin{lean}
+/-- The determinant `det a b = a₁ b₂ - a₂ b₁`. -/
+def det (a b : R × R) : R := a.1 * b.2 - a.2 * b.1
+\end{lean}
+
+
+A polygon is given by its vertices indexed by $\Z/n$; the convexity hypothesis is that every
+vertex other than $v_i,v_{i+1}$ lies \emph{strictly} to the left of the directed edge
+$v_i\to v_{i+1}$ (strictly convex, counterclockwise). The polygon itself (\lc{carrier}) is the
+intersection of the closed half-planes $H_i=\{L_i\ge 0\}$, $L_i(x)=\det(e_i,x-v_i)$, and the
+tangent (supporting) cone at $v_i$ is $C_i=H_{i-1}\cap H_i$. (That \lc{carrier} is the convex hull
+of the vertices is not needed and is not formalized.) The structure is generic in an ordered field
+$K$; rational polygons are \lc{Polygon ℚ n}, and \lc{Polygon.toReal} views them in $\R^2$.
+
+\noindent{\footnotesize\texttt{Brion2D/Polygon.lean}, line 143:}
+\begin{lean}
+/-- A strictly convex polygon with `n ≥ 3` vertices listed counterclockwise. -/
+structure Polygon (K : Type*) [Field K] [LinearOrder K] [IsStrictOrderedRing K]
+    (n : ℕ) [NeZero n] where
+  /-- The vertices. -/
+  v : ZMod n → K × K
+  three_le : 3 ≤ n
+  /-- Every other vertex lies strictly to the left of each directed edge. -/
+  convex : ∀ i j : ZMod n, j ≠ i → j ≠ i + 1 → 0 < det (v (i + 1) - v i) (v j - v i)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Polygon.lean}, line 156:}
+\begin{lean}
+/-- The edge vector from `v i` to `v (i+1)`. -/
+def e (i : ZMod n) : K × K := P.v (i + 1) - P.v i
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Polygon.lean}, line 159:}
+\begin{lean}
+/-- The affine function cutting out the supporting half-plane of the edge `i`. -/
+def L (i : ZMod n) (x : K × K) : K := det (P.e i) (x - P.v i)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Polygon.lean}, line 162:}
+\begin{lean}
+/-- The closed supporting half-plane of the edge `i`. -/
+def halfPlane (i : ZMod n) : Set (K × K) := {x | 0 ≤ P.L i x}
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Polygon.lean}, line 165:}
+\begin{lean}
+/-- The polygon itself, as a subset of `K²`. -/
+def carrier : Set (K × K) := {x | ∀ i, 0 ≤ P.L i x}
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Polygon.lean}, line 168:}
+\begin{lean}
+/-- The tangent cone (supporting cone) of the polygon at the vertex `v i`. -/
+def cone (i : ZMod n) : Set (K × K) := P.halfPlane (i - 1) ∩ P.halfPlane i
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/RealPolygon.lean}, line 244:}
+\begin{lean}
+/-- A rational polygon, viewed in `ℝ²`. -/
+def Polygon.toReal {n : ℕ} [NeZero n] (P : Polygon ℚ n) : Polygon ℝ n where
+  v i := castR (P.v i)
+  three_le := P.three_le
+  convex i j h1 h2 := by
+    rw [← castR_sub, ← castR_sub, det_castR]
+    exact_mod_cast P.convex i j h1 h2
+\end{lean}
+
+
+The lattice is $\Z^2$ (\lc{Lat := ℤ × ℤ}), embedded by \lc{toQ} into $\Q^2$ and by
+\lc{cR} into $\R^2$. The lattice points of $P$ are \lc{P.latPts}; the following lemmas
+identify them with $P\cap\Z^2$, both for the rational and the real polygon:
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 137:}
+\begin{lean}
+/-- The lattice points of `P`. -/
+def latPts : Finset Lat := P.finSupp_ind_carrier.toFinset
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 140:}
+\begin{lean}
+/-- The lattice points of `P` are exactly the `x ∈ ℤ²` lying in the rational polygon. -/
+lemma mem_latPts (x : Lat) : x ∈ P.latPts ↔ toQ x ∈ P.carrier := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 147:}
+\begin{lean}
+/-- ... equivalently, lying in the real polygon. -/
+lemma toQ_mem_carrier_iff (x : Lat) : toQ x ∈ P.carrier ↔ cR x ∈ P.toReal.carrier := …
+\end{lean}
+
+
+\subsection{Complement maps}
+In dimension $2$ the only proper nonzero rational subspaces are lines, and a complement map is
+simply a choice, for every rational line $\R u$, of a transverse line, recorded by a vector
+$c(u)$ with $\det(u,c(u))\neq0$; the field \lc{line\_invariant} says that the chosen line
+depends only on $\R u$. It is not needed for Theorems E--G (for the edge $e_j$ we always use
+$w_j:=c(e_j)$), but it is used in \S\ref{sec:pick} to compare the edge functions of $u$, $-u$ and
+of positive multiples of $u$. The paper's choice, the $Q$-orthogonal complement for a
+rational scalar product $Q$, is \lc{ComplementMap.ofScalarProduct}.
+
+\noindent{\footnotesize\texttt{Brion2D/Complement.lean}, line 22:}
+\begin{lean}
+/-- A complement map on `ℚ²`: to each nonzero `u` a vector `c u` transverse to `u`, such that the
+line spanned by `c u` depends only on the line spanned by `u`. -/
+structure ComplementMap where
+  /-- A vector spanning the chosen complement of the line `ℚ u`. -/
+  c : ℚ × ℚ → ℚ × ℚ
+  transverse : ∀ u, u ≠ 0 → det u (c u) ≠ 0
+  line_invariant : ∀ u (t : ℚ), u ≠ 0 → t ≠ 0 → ∃ s : ℚ, s ≠ 0 ∧ c (t • u) = s • c u
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Complement.lean}, line 30:}
+\begin{lean}
+/-- A rational scalar product on `ℚ²`, given by a positive definite symmetric matrix
+`[[q₁₁, q₁₂], [q₁₂, q₂₂]]`. -/
+structure ScalarProduct where
+  q₁₁ : ℚ
+  q₁₂ : ℚ
+  q₂₂ : ℚ
+  pos_def : ∀ u : ℚ × ℚ, u ≠ 0 → 0 < q₁₁ * u.1 ^ 2 + 2 * q₁₂ * u.1 * u.2 + q₂₂ * u.2 ^ 2
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Complement.lean}, line 38:}
+\begin{lean}
+/-- The Berline–Vergne choice: the `Q`-orthogonal complement. For `u ≠ 0`, the vector
+`(-(Qu)₂, (Qu)₁)` is `Q`-orthogonal to `u`. -/
+def ComplementMap.ofScalarProduct (Q : ScalarProduct) : ComplementMap where
+  c u := (-(Q.q₁₂ * u.1 + Q.q₂₂ * u.2), Q.q₁₁ * u.1 + Q.q₁₂ * u.2)
+  transverse u hu := by
+    have h := Q.pos_def u hu
+    unfold det
+    intro h'
+    nlinarith
+  line_invariant u t _ ht := ⟨t, ht, by
+    refine Prod.ext ?_ ?_ <;> simp only [Prod.smul_fst, Prod.smul_snd, smul_eq_mul] <;> ring⟩
+\end{lean}
+
+
+\begin{remark}[How the complement map enters]\label{rem:compl}
+For an edge with primitive direction $u$, $(\R^2/\R u)^*=u^\perp$ is spanned by $\det(u,\cdot)$,
+which generates the dual of the quotient lattice $\Z^2/\Z u\cong\Z$. A function $\varphi(y)$ on
+$(\R^2/\R u)^*$, $y\mapsto y\det(u,\cdot)$, is extended to $\R^{2*}$ by
+$\xi\mapsto\varphi\big(\la\xi,w\ra/\det(u,w)\big)$, $w=c(u)$: this is the composition with the
+projection $\R^{2*}\to u^\perp$ whose kernel is $w^\perp$, i.e.\ $\xi$ is sent to the unique element
+of $u^\perp$ agreeing with $\xi$ on $w$. For $w$ the $Q$-orthogonal vector this is exactly the
+paper's orthogonal projection $\mathrm{proj}_{L^\perp}$.
+\end{remark}
+
+\subsection{Dictionary}
+\begin{longtable}{p{0.42\textwidth}p{0.52\textwidth}}
+\toprule
+paper & Lean\\
+\midrule
+$S(\p)(\xi)$, rational function of $z=e^\xi$ & \lc{genFun.val (ind s) : K}, $K=\mathrm{Frac}\,\Q[\Z^2]$\\
+$S(\p)$ as a formal series & \lc{epsVal.val (ind s) : KK}\\
+$I(\p)$ as a formal series & \lc{fInt.val f : KK}, \lc{mom f : PS} (moment generating series)\\
+functions of $\xi$ near $0$ & graded elements of \lc{PS = A⟦t⟧}, \lc{A = ℝ[ξ₀,ξ₁]}\\
+meromorphic functions near $0$ & elements of \lc{KK = Frac(PS)}\\
+$e^{\la\xi,m\ra}$ & \lc{E m}\\
+$\la \xi,m\ra$ (times $t$) & \lc{linG m} (\lc{tl m = t·linG m})\\
+$\mu(s+\R_+)$ in dim.~1 (eq.~(\ref{eq:B})) & \lc{Bser τ}, $\tau=\lceil s\rceil-s$\\
+$\mu(\mathfrak t(\p,\f))$ for an edge $\f=e_j$ & \lc{P.muEG cm j} (\lc{= P.muE cm linG j})\\
+$\mu(\mathfrak t(\p,v))$ for a vertex $v=v_i$ & \lc{P.muV cm i}\\
+$D(\Phi)$ & \lc{Dop Φ}\\
+$dm_\f$ on the edge $e_i$ & $\ell_i\,ds$ on $[0,1]$, \lc{P.len i}\\
+\bottomrule
+\end{longtable}
+
+%======================================================================
+\section{The method of difference operators}\label{sec:method}
+
+All Brion theorems are proved by one algebraic device, which replaces the
+Lawrence--Khovanskii--Pukhlikov existence theorem (Props.~3.1, 3.2) by a definition, and which
+is formalized once (\lc{DiffVal.lean}). Write $\Delta_vf(x)=f(x)-f(x-v)$ (\lc{diff}, for functions
+on any abelian group). A \lc{DiffVal} consists of a class of ``good'' functions closed under
+$+$, $-$ and every $\Delta_v$, an additive map $T$ on good functions with values in a field, and
+$\epsilon$ with the translation rule $T(\Delta_vf)=(1-\epsilon(v))\,T(f)$; the \emph{allowed}
+directions are those with $1-\epsilon(v)\ne0$. There are three instances:
+\begin{center}
+\begin{tabular}{lllll}
+\toprule
+instance & functions & good & $T(f)$ & $1-\epsilon(v)$\\
+\midrule
+\lc{genFun} & $\Z^2\to\Q$ & finite support & $\sum_x f(x)z^x\in\Q(z_1,z_2)$ & $1-z^v$\\
+\lc{epsVal} & $\Z^2\to\Q$ & finite support & $\sum_x f(x)E(x)\in$ \lc{KK} & $1-E(v)$\\
+\lc{fInt} & $\R^2\to\R$ & all moments finite & moment series $M(f)\in$ \lc{KK} & $1-E(v)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The first two are \lc{latVal φ} for the ring maps $\varphi:\Q[\Z^2]\to K$ (inclusion) and
+$\varphi:\Q[\Z^2]\to$ \lc{KK}, $z^m\mapsto E(m)$ (\lc{epsHom}). A function $f$ is
+\emph{admissible} (\lc{Adm}) if $\Delta_{v_1}\cdots\Delta_{v_k}f$ is good for some allowed
+$v_1,\dots,v_k$, and then
+\[ \mathrm{val}(f)=\frac{T(\Delta_{v_1}\cdots\Delta_{v_k}f)}{\prod_j(1-\epsilon(v_j))}. \]
+Since the $\Delta$'s commute, the translation rule shows that this does not depend on the list
+(\lc{val\_eq}). The valuation is additive on admissible functions (\lc{val\_add}, \lc{val\_sum}),
+extends $T$ (\lc{val\_of\_good}), and vanishes whenever $\Delta_vf=0$ for an allowed $v$
+(\lc{val\_eq\_zero\_of\_invariant}). The indicator of a half-plane or of the plane is invariant
+under translation along the boundary, so its valuation is $0$: this is the ``polyhedra
+containing lines'' clause of Props.~3.1/3.2, and it is all we need. In this form Brion's theorem
+is a statement about any \lc{DiffVal}:
+
+\begin{theorem*}[abstract Brion, \lc{DiffVal.val\_brion}]
+If $f_P=\sum_if_{C_i}-\sum_if_{H_i}+1$, each $f_{C_i}$ is admissible, each $f_{H_i}$ is invariant
+under an allowed translation, and some translation is allowed, then
+$\mathrm{val}(f_P)=\sum_i\mathrm{val}(f_{C_i})$.
+\end{theorem*}
+The cones are made admissible by the box lemma \lc{diff\_diff\_quadrant}: if translation by $q$
+lowers $\alpha$ by $c_1$ and fixes $\beta$, and translation by $p$ fixes $\alpha$ and lowers $\beta$ by
+$c_2$, then $\Delta_p\Delta_q[\alpha\ge0,\beta\ge0]=[0\le\alpha<c_1,\ 0\le\beta<c_2]$.
+
+\noindent{\footnotesize\texttt{Brion2D/DiffVal.lean}, line 39:}
+\begin{lean}
+/-- The difference operator `f ↦ f - f(· - v)`. -/
+def diff (v : G) (f : G → R) : G → R := fun x => f x - f (x - v)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/DiffVal.lean}, line 128:}
+\begin{lean}
+/-- The data of a valuation defined by difference operators (see the module docstring). -/
+structure DiffVal (G R F : Type*) [AddCommGroup G] [CommRing R] [Field F] where
+  /-- The functions on which `T` is defined directly. -/
+  good : (G → R) → Prop
+  /-- The base functional. -/
+  T : (G → R) → F
+  /-- The eigenvalue of translation: `T(f(· - v)) = ε(v) T(f)`. -/
+  ε : G → F
+  /-- The allowed directions. -/
+  ok : G → Prop
+  good_zero : good 0
+  good_add : ∀ {f g}, good f → good g → good (f + g)
+  good_neg : ∀ {f}, good f → good (-f)
+  good_diff : ∀ {f} (v : G), good f → good (diff v f)
+  T_add : ∀ {f g}, good f → good g → T (f + g) = T f + T g
+  T_diff : ∀ {f} (v : G), good f → T (diff v f) = (1 - ε v) * T f
+  ok_den : ∀ {v}, ok v → 1 - ε v ≠ 0
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/DiffVal.lean}, line 193:}
+\begin{lean}
+/-- `f` is admissible if some product of allowed difference operators makes it good. -/
+def Adm (f : G → R) : Prop := ∃ l : List G, (∀ v ∈ l, V.ok v) ∧ V.good (diffs l f)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/DiffVal.lean}, line 197:}
+\begin{lean}
+/-- The valuation of an admissible function (`0` otherwise). -/
+def val (f : G → R) : F :=
+  if h : V.Adm f then V.T (diffs h.choose f) / V.den h.choose else 0
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/DiffVal.lean}, line 201:}
+\begin{lean}
+/-- The valuation can be computed with any admissible choice of difference operators. -/
+theorem val_eq (l : List G) (hl : ∀ v ∈ l, V.ok v) (hf : V.good (diffs l f)) :
+    V.val f = V.T (diffs l f) / V.den l := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/DiffVal.lean}, line 276:}
+\begin{lean}
+/-- A function invariant under an allowed translation has valuation `0`. -/
+lemma val_eq_zero_of_invariant {v : G} (hv : V.ok v) (h : diff v f = 0) : V.val f = 0 := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/DiffVal.lean}, line 283:}
+\begin{lean}
+/-- **Abstract Brion theorem.** If `[P] = ∑ᵢ [Cᵢ] - ∑ᵢ [Hᵢ] + 1` with each `Cᵢ` admissible and
+each `Hᵢ` invariant under an allowed translation, and some translation is allowed, then
+`val [P] = ∑ᵢ val [Cᵢ]`. -/
+theorem val_brion {ι : Type*} [Fintype ι] {fP : G → R} {C H : ι → G → R}
+    (hP : fP = (∑ i, C i - ∑ i, H i) + fun _ => 1) (hC : ∀ i, V.Adm (C i))
+    (hH : ∀ i, ∃ v, V.ok v ∧ diff v (H i) = 0) {v₀ : G} (h₀ : V.ok v₀) :
+    V.val fP = ∑ i, V.val (C i) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/DiffVal.lean}, line 95:}
+\begin{lean}
+/-- Applying `1 - z^q` and then `1 - z^p` to the indicator of a "quadrant" `{α ≥ 0, β ≥ 0}`,
+where translation by `q` lowers `α` by `c₁` and fixes `β` and translation by `p` fixes `α` and
+lowers `β` by `c₂`, gives the indicator of the half-open box `{0 ≤ α < c₁, 0 ≤ β < c₂}`. -/
+lemma diff_diff_quadrant {G : Type*} [AddCommGroup G] {R : Type*} [CommRing R]
+    {S : Type*} [Field S] [LinearOrder S] [IsStrictOrderedRing S]
+    {α β : G → S} {p q : G} {c₁ c₂ : S} (hc₁ : 0 < c₁) (hc₂ : 0 < c₂)
+    (hαq : ∀ x, α (x - q) = α x - c₁) (hβq : ∀ x, β (x - q) = β x)
+    (hαp : ∀ x, α (x - p) = α x) (hβp : ∀ x, β (x - p) = β x - c₂)
+    (f g : G → R) (hf : ∀ x, f x = if 0 ≤ α x ∧ 0 ≤ β x then 1 else 0)
+    (hg : ∀ x, g x = if (0 ≤ α x ∧ α x < c₁) ∧ (0 ≤ β x ∧ β x < c₂) then 1 else 0) :
+    diff p (diff q f) = g := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/GenFun.lean}, line 105:}
+\begin{lean}
+/-- The lattice sum `f ↦ φ(∑ₓ f x · z^x)` as a difference-operator valuation. -/
+def latVal {F : Type*} [Field F] (φ : LP →+* F) (hφ : ∀ v : Lat, v ≠ 0 → φ (1 - zz v) ≠ 0) :
+    DiffVal Lat ℚ F where
+  good := FinSupp
+  T f := if h : FinSupp f then φ (toLP f h) else 0
+  ε v := φ (zz v)
+  ok v := v ≠ 0
+  good_zero := finSupp_zero
+  good_add := FinSupp.add
+  good_neg := FinSupp.neg
+  good_diff v hf := hf.diff v
+  T_add hf hg := by rw [dif_pos (hf.add hg), dif_pos hf, dif_pos hg, toLP_add hf hg, map_add]
+  T_diff v hf := by rw [dif_pos (hf.diff v), dif_pos hf, toLP_diff v hf, map_mul, map_sub,
+      map_one]
+  ok_den hv := by rw [← map_one φ, ← map_sub]; exact hφ _ hv
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/GenFun.lean}, line 142:}
+\begin{lean}
+/-- The rational generating function `S(f) ∈ ℚ(z₁, z₂)` of an admissible `f : ℤ² → ℚ`. -/
+def genFun : DiffVal Lat ℚ K :=
+  latVal (algebraMap LP K) fun _ hv => algebraMap_ne_zero (one_sub_zz_ne_zero hv)
+\end{lean}
+
+
+%======================================================================
+\section{Brianchon--Gram and Brion}
+
+\begin{theorem}[A, \lc{indicator\_identity}]
+For every $x\in K^2$:
+$\chi_P(x)=\sum_i\chi_{C_i}(x)-\sum_i\chi_{H_i}(x)+1$.
+\end{theorem}
+\noindent{\footnotesize\texttt{Brion2D/Polygon.lean}, line 301:}
+\begin{lean}
+/-- **Brianchon–Gram identity** for a polygon, pointwise on `K²`:
+`χ(P) = ∑ᵢ χ(Cᵢ) - ∑ᵢ χ(Hᵢ) + 1`. -/
+theorem indicator_identity (x : K × K) :
+    chi P.carrier x = ∑ i, chi (P.cone i) x - ∑ i, chi (P.halfPlane i) x + 1 := …
+\end{lean}
+
+
+\noindent\emph{Proof.} Put $a_i=[x\in H_i]$; then $[x\in C_i]=a_{i-1}a_i$ and the right side is
+$1-\#\{i:a_i=1,\,a_{i-1}=0\}$. If $x\in P$ all $a_i=1$. Otherwise (1) some $a_i=1$, because
+$\sum_iL_i(x)=2\,\mathrm{Area}(P)>0$ is constant (\lc{sum\_L}, \lc{area2\_pos}); (2) by a
+cyclic-sequence argument there is a switch $a_{i-1}=0,\ a_i=1$ (\lc{exists\_switch}); (3) it is
+unique: at a switch all vertices lie weakly to the right of the line from $v_i$ towards $x$,
+strictly for $v_m$, $m\notin\{i,i+1\}$ (a 2D Cramer identity, \lc{tangent\_side}), and two
+switches give contradictory signs (\lc{switch\_unique}). \qed
+
+\begin{theorem}[B, \lc{brion}, \lc{brion\_explicit}]
+In $\Q(z_1,z_2)$: $S(P)=\sum_i S(C_i)$, where $S(X)$ is the generating function of
+$X\cap\Z^2$; explicitly
+\[\sum_{x\in P\cap\Z^2}z^x=\sum_i\frac{\sum_{x\in\Pi_i\cap\Z^2}z^x}{(1-z^{b_i})(1-z^{a_i})},\]
+where $a_i=u_i$, $b_i=-u_{i-1}$ are the primitive integer vectors along the edges at $v_i$ and
+$\Pi_i=v_i+[0,1)a_i+[0,1)b_i$. The same holds for every lattice-sum valuation (\lc{brion\_val}).
+\end{theorem}
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 48:}
+\begin{lean}
+/-- The lattice indicator function `x ↦ [x ∈ s]` on `ℤ²` of a subset `s ⊆ ℚ²`. -/
+def ind (s : Set (ℚ × ℚ)) : Lat → ℚ := fun x => chi s (toQ x)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 530:}
+\begin{lean}
+/-- **Brion's theorem** for every lattice-sum valuation `φ`: `S(P) = ∑ᵢ S(Cᵢ)`. -/
+theorem brion_val {F : Type*} [Field F] (φ : LP →+* F)
+    (hφ : ∀ v : Lat, v ≠ 0 → φ (1 - zz v) ≠ 0) :
+    (latVal φ hφ).val (ind P.carrier) = ∑ i, (latVal φ hφ).val (ind (P.cone i)) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 539:}
+\begin{lean}
+/-- **Brion's theorem** for a rational polygon: the lattice-point generating function of `P` is
+the sum of those of its tangent cones, as rational functions. -/
+theorem brion : genFun.val (ind P.carrier) = ∑ i, genFun.val (ind (P.cone i)) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 556:}
+\begin{lean}
+/-- **Brion's theorem**, explicit form: in `ℚ(z₁, z₂)`,
+`∑_{x ∈ P ∩ ℤ²} z^x = ∑ᵢ (∑_{x ∈ Πᵢ ∩ ℤ²} z^x) / ((1 - z^{bᵢ}) (1 - z^{aᵢ}))`. -/
+theorem brion_explicit :
+    algebraMap LP K (toLP (ind P.carrier) P.finSupp_ind_carrier) =
+      ∑ i, algebraMap LP K (toLP (P.indL i) (P.finSupp_indL i)) /
+        algebraMap LP K ((1 - zz (P.vb i)) * (1 - zz (P.va i))) := …
+\end{lean}
+
+
+\noindent\emph{Proof.} Apply \lc{val\_brion} to the identity A restricted to $\Z^2$
+(\lc{ind\_carrier\_eq}). $\chi_{H_i}$ and $1$ are invariant under a nonzero integer vector along
+$e_i$ (\lc{diff\_ind\_halfPlane}). For $\chi_{C_i}$, with $F_a(x)=\det(a,x-v_i)$ and
+$F_b(x)=\det(x-v_i,b)$ (\lc{Fa}, \lc{Fb}, positive multiples of $L_i$, $L_{i-1}$), translation by
+$a$ lowers $F_b$ by $D=\det(a,b)$ and fixes $F_a$, and symmetrically, so $\Delta_b\Delta_a\chi_{C_i}$
+is the indicator of $\Pi_i$ (\lc{diffs\_ind\_cone\_prim}, via \lc{diffs\_quadrant}), which has finite
+support. \qed
+
+%======================================================================
+\section{Brion for integrals}
+
+The integral counterpart of B is proved in its formal version, in the fraction field of
+$A[[t]]$; the statement for real $\xi$ is not needed and is not formalized.
+
+\begin{theorem}[C, \lc{mom\_brion}]
+In $\mathrm{Frac}(A[[t]])$ (see \S\ref{sec:formal}), for every real convex polygon,
+\[M(P)=\sum_i\frac{\det(e_{i-1},e_i)\,E(v_i)}{t\la\xi,e_i\ra\cdot t\la\xi,-e_{i-1}\ra},\]
+with no condition on $\xi$, where $M(P)=\sum_k t^k\int_P\la\xi,x\ra^k/k!\,dx$.
+\end{theorem}
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 102:}
+\begin{lean}
+/-- The moment generating series `M(f) = ∫ f(x) e^{t⟨ξ,x⟩} dx`. -/
+def mom (f : ℝ × ℝ → ℝ) : PS := mk (momPoly f)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 97:}
+\begin{lean}
+/-- The coefficient of `tᵏ` in `M(f)`: `∑ⱼ C(k,j)/k! (∫ f x₁ʲ x₂ᵏ⁻ʲ) ξ₀ʲ ξ₁ᵏ⁻ʲ`. -/
+def momPoly (f : ℝ × ℝ → ℝ) (k : ℕ) : A :=
+  ∑ j ∈ range (k + 1), MvPolynomial.C ((k.choose j : ℝ) / k.factorial *
+    ∫ x, f x * (x.1 ^ j * x.2 ^ (k - j))) * (MvPolynomial.X 0 ^ j * MvPolynomial.X 1 ^ (k - j))
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 403:}
+\begin{lean}
+/-- **Formal integral Brion theorem**: in `KK`,
+`M(P) = ∑ᵢ det(e_{i-1}, eᵢ) E(vᵢ) / (t⟨ξ,eᵢ⟩ · t⟨ξ,-e_{i-1}⟩)`. -/
+theorem mom_brion :
+    algebraMap PS KK (mom (indR P.carrier)) =
+      ∑ i, algebraMap PS KK (PowerSeries.C (MvPolynomial.C (P.D i)) * E (P.v i)) /
+        algebraMap PS KK (tl (P.e i) * tl (-P.e (i - 1))) := …
+\end{lean}
+
+
+\noindent\emph{Proof.} \lc{val\_brion} for the instance \lc{fInt} ($T=M$), applied to the
+Brianchon--Gram identity for real indicators (\lc{indR\_carrier\_eq}); half-planes and the
+plane are invariant under $e_i$ (\lc{diff\_indR\_halfPlane}), and with $p=-e_{i-1}$, $q=e_i$ the
+box lemma gives $\Delta_p\Delta_q\chi_{C_i}=\chi_{v_i+[0,1)e_i+[0,1)(-e_{i-1})}$
+(\lc{diffs\_indR\_cone}). Identities between series in $A[[t]]$ are checked
+after substituting an arbitrary point $\xi=\eta$ (\lc{ps\_ext}); this reduces the translation
+rule \lc{mom\_shift} $M(f(\cdot-v))=E(v)M(f)$ to the binomial theorem, and the parallelogram
+\lc{mom\_para}
+$M(c+[0,1)u+[0,1)w)=|\det(u,w)|E(c)F(t\la\xi,u\ra)F(t\la\xi,w\ra)$, $F(y)=(e^y-1)/y$, to
+$\int_0^1(a+bs)^k/k!\,ds=[t^k]e^{at}F(bt)$ applied twice. Then
+$1-E(m)=-t\la\xi,m\ra F(t\la\xi,m\ra)$ gives the cone term (\lc{fInt\_cone}). \qed
+
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 34:}
+\begin{lean}
+/-- Two series in `A⟦t⟧` agreeing at every point are equal. -/
+theorem ps_ext {F G : PS} (h : ∀ η : ℝ × ℝ, ev (pt η) F = ev (pt η) G) : F = G := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 161:}
+\begin{lean}
+/-- Translation: `M(f(· - v)) = E(v) M(f)`. -/
+theorem mom_shift {f : ℝ × ℝ → ℝ} (hf : MomInt f) (v : ℝ × ℝ) :
+    mom (fun x => f (x - v)) = E v * mom f := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 282:}
+\begin{lean}
+/-- Moments of a parallelogram:
+`M(c + [0,1)u + [0,1)w) = |det(u,w)| E(c) F(t⟨ξ,u⟩) F(t⟨ξ,w⟩)`. -/
+theorem mom_para (c u w : ℝ × ℝ) (hD : det u w ≠ 0) (hmeas : MeasurableSet (para c u w)) :
+    mom (indR (para c u w)) = PowerSeries.C (MvPolynomial.C |det u w|) * E c *
+      lscale (linG u) Fser * lscale (linG w) Fser := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 333:}
+\begin{lean}
+/-- The moment series `f ↦ M(f) ∈ KK` as a difference-operator valuation; its extension is the
+formal exponential valuation `I(f)`. -/
+def fInt : DiffVal (ℝ × ℝ) ℝ KK where
+  good := MomInt
+  T f := algebraMap PS KK (mom f)
+  ε v := algebraMap PS KK (E v)
+  ok v := v ≠ 0
+  good_zero := momInt_zero
+  good_add := MomInt.add
+  good_neg := MomInt.neg
+  good_diff v h := h.diff v
+  T_add hf hg := by rw [mom_add hf hg, map_add]
+  T_diff v hf := by rw [mom_diff hf v, map_mul, map_sub, map_one]
+  ok_den hv := by
+    rw [← map_one (algebraMap PS KK), ← map_sub]; exact algebraMap_ne_zero' (one_sub_E_ne_zero hv)
+\end{lean}
+
+
+%======================================================================
+\section{Formal framework}\label{sec:formal}
+
+We never use meromorphic or analytic functions. A function of $\xi\in\R^2$ near $0$ is
+represented by a formal power series $\sum_\alpha c_\alpha\xi^\alpha$, encoded in
+$A[[t]]$, $A=\R[\xi_0,\xi_1]$, as $\sum_k t^k\big(\sum_{|\alpha|=k}c_\alpha\xi^\alpha\big)$;
+the encoded series are exactly the \lc{Graded} ones. Meromorphic functions such as
+$1/\la\xi,a\ra$ are elements of the fraction field \lc{KK}; ``$\mu$ is analytic'' becomes
+``$\mu$ lies in (the image of) $A[[t]]$ and is graded''. Substituting a point,
+\lc{ev x : PS →+* ℝ⟦t⟧}, restricts to the line $\R x$.
+
+\noindent{\footnotesize\texttt{Brion2D/Formal.lean}, line 32:}
+\begin{lean}
+/-- Polynomials in `ξ = (ξ₀, ξ₁)`. -/
+abbrev A := MvPolynomial (Fin 2) ℝ
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Formal.lean}, line 35:}
+\begin{lean}
+/-- Power series in `t` over `A`. -/
+abbrev PS := PowerSeries A
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Formal.lean}, line 38:}
+\begin{lean}
+/-- Its fraction field. -/
+abbrev KK := FractionRing PS
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Formal.lean}, line 41:}
+\begin{lean}
+/-- The coefficient of `t^k` is homogeneous of degree `k` in `ξ`. -/
+def Graded (F : PS) : Prop := ∀ k, (coeff k F).IsHomogeneous k
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Formal.lean}, line 74:}
+\begin{lean}
+/-- `lscale ℓ g = g(t ℓ)` for a real power series `g`. -/
+def lscale (ℓ : A) (g : PowerSeries ℝ) : PS :=
+  rescale ℓ (PowerSeries.map (algebraMap ℝ A) g)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Formal.lean}, line 106:}
+\begin{lean}
+/-- Substituting the point `x` for `ξ`. -/
+def ev (x : Fin 2 → ℝ) : PS →+* PowerSeries ℝ := PowerSeries.map (MvPolynomial.eval x)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 39:}
+\begin{lean}
+/-- The global coordinates: `m ↦ ⟨ξ, m⟩ = m₁ ξ₀ + m₂ ξ₁`. -/
+def linG (m : ℝ × ℝ) : A := MvPolynomial.C m.1 * MvPolynomial.X 0 + MvPolynomial.C m.2 *
+    MvPolynomial.X 1
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 42:}
+\begin{lean}
+/-- `E(m) = e^{t⟨ξ,m⟩}`. -/
+def E (m : ℝ × ℝ) : PS := lscale (linG m) (exp ℝ)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 350:}
+\begin{lean}
+/-- `t ⟨ξ, m⟩`. -/
+def tl (m : ℝ × ℝ) : PS := X * PowerSeries.C (linG m)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 66:}
+\begin{lean}
+/-- `F(y) = (e^y - 1)/y`. -/
+def Fser : PowerSeries ℝ := mk fun n => 1 / (n + 1).factorial
+\end{lean}
+
+
+The one-dimensional $\mu$ (paper, eq.~(mudim1)):
+\begin{equation}\label{eq:B}
+\mu(-\tau+\R_+)(y)=B_\tau(y)=\frac{e^{\tau y}}{1-e^y}+\frac1y=-\sum_{n\ge0}\frac{b(n+1,\tau)}{(n+1)!}y^n,
+\qquad 0\le\tau<1,
+\end{equation}
+and the Todd series $\Td(y)=y/(e^y-1)$.
+
+\noindent{\footnotesize\texttt{Brion2D/Formal.lean}, line 124:}
+\begin{lean}
+/-- The power series of `e^{τy}/(1 - e^y) + 1/y = -∑ₙ b_{n+1}(τ) yⁿ/(n+1)!`: the function `μ`
+of the half-line `-τ + ℝ₊ ⊆ ℝ` with lattice `ℤ`. -/
+def Bser (τ : ℝ) : PowerSeries ℝ :=
+  mk fun n => -(Polynomial.aeval τ (Polynomial.bernoulli (n + 1))) / (n + 1).factorial
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Formal.lean}, line 128:}
+\begin{lean}
+/-- `(1 - y B_τ(y)) (e^y - 1) = y e^{τy}`, i.e. `B_τ(y) = e^{τy}/(1 - e^y) + 1/y`. -/
+theorem Bser_spec (τ : ℝ) :
+    (1 - X * Bser τ) * (exp ℝ - 1) = X * rescale τ (exp ℝ) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Formal.lean}, line 153:}
+\begin{lean}
+/-- The Todd series `y / (e^y - 1) = ∑ Bₙ yⁿ/n!`. -/
+def Td : PowerSeries ℝ := bernoulliPowerSeries ℝ
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Formal.lean}, line 155:}
+\begin{lean}
+theorem Td_spec : Td * (exp ℝ - 1) = X := …
+\end{lean}
+
+
+%======================================================================
+\section{The functions $\mu$}
+
+\subsection{Edges}
+Let $u_j$ be the primitive integer vector along $e_j$ (\lc{pu}; the lattice data of this section
+live in \lc{Brion.lean}, where they are also used for B), $w_j=c(e_j)$, and
+$s_j=\det(u_j,v_j)\in\Q$. $P$ lies in $\{\det(u_j,x)\ge s_j\}$, so the transverse cone along
+$e_j$ is the half-line $s_j+\R_+$ in $\R^2/\R u_j\cong\R$ (coordinate $\det(u_j,\cdot)$, lattice
+$\Z$). Translating by $\lceil s_j\rceil$, its $\mu$ is $B_{\tau_j}$, $\tau_j=\lceil s_j\rceil-s_j$,
+extended by Remark~\ref{rem:compl}:
+\[\mu_{e_j}(\xi)=B_{\tau_j}\big(\la\xi,w_j\ra/\det(u_j,w_j)\big).\]
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 160:}
+\begin{lean}
+/-- The primitive integer vector positively proportional to a nonzero rational vector. -/
+def prim (e : ℚ × ℚ) : Lat :=
+  ((intDir e).1 / (Int.gcd (intDir e).1 (intDir e).2 : ℤ),
+    (intDir e).2 / (Int.gcd (intDir e).1 (intDir e).2 : ℤ))
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 371:}
+\begin{lean}
+/-- The primitive integer vector along the edge `i`. -/
+def pu (i : ZMod n) : Lat := prim (P.e i)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 403:}
+\begin{lean}
+/-- `sᵢ = det(uᵢ, vᵢ)`: the vertex of the transverse cone of the edge `i`. -/
+def sv (i : ZMod n) : ℚ := det (toQ (P.pu i)) (P.v i)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 79:}
+\begin{lean}
+/-- `τᵢ = ⌈sᵢ⌉ - sᵢ`. -/
+def tau (i : ZMod n) : ℝ := ((⌈P.sv i⌉ : ℚ) - P.sv i : ℚ)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 86:}
+\begin{lean}
+def uR (j : ZMod n) : ℝ × ℝ := castR (toQ (P.pu j))
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 87:}
+\begin{lean}
+def wR (j : ZMod n) : ℝ × ℝ := castR (cm.c (P.e j))
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 127:}
+\begin{lean}
+/-- `μ_{e_j}(ξ) = B_{τⱼ}(⟨ξ, wⱼ⟩ / det(uⱼ, wⱼ))`, in the frame `f`. -/
+def muE (f : ℝ × ℝ → A) (j : ZMod n) : PS :=
+  lscale (MvPolynomial.C (1 / det (P.uR j) (P.wR cm j)) * f (P.wR cm j)) (Bser (P.tau j))
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 163:}
+\begin{lean}
+/-- The edge functions in global coordinates. -/
+def muEG (j : ZMod n) : PS := P.muE cm linG j
+\end{lean}
+
+
+\subsection{Vertices: the series $\Psi_i$}
+At $v_i$ put $a=u_i$, $b=-u_{i-1}$ (primitive generators of $C_i$), $D=\det(a,b)\in\Z_{>0}$
+(\lc{Dz}), and let $\Pi_i=v_i+[0,1)a+[0,1)b$. Then (lattice-point version of
+eq.~(Sparallelepiped))
+$S(C_i)=N_i/\big((1-e^{\la\xi,a\ra})(1-e^{\la\xi,b\ra})\big)$, $N_i=\sum_{x\in\Pi_i\cap\Z^2}e^{\la\xi,x\ra}$,
+and with the lattice-normalized measures $I(v_i+\R_+a)=-e^{\la\xi,v_i\ra}/\la\xi,a\ra$,
+$I(v_i+\R_+b)=-e^{\la\xi,v_i\ra}/\la\xi,b\ra$, $I(C_i)=D\,e^{\la\xi,v_i\ra}/(\la\xi,a\ra\la\xi,b\ra)$.
+The defining relation (paper, eq.~(defmu-induction))
+\begin{equation}\label{eq:rec}
+S(C_i)=e^{\la\xi,v_i\ra}\mu_{v_i}+\mu_{e_i}I(v_i+\R_+a)+\mu_{e_{i-1}}I(v_i+\R_+b)+I(C_i)
+\end{equation}
+is, after multiplication by $t^2\la\xi,a\ra\la\xi,b\ra e^{-\la\xi,v_i\ra}$ and using
+$t\la\xi,a\ra/(1-e^{t\la\xi,a\ra})=-\Td(t\la\xi,a\ra)$,
+\begin{equation}\label{eq:Psi}
+t^2\la\xi,a\ra\la\xi,b\ra\,\mu_{v_i}=\Psi_i:=\Big(\sum_{x\in\Pi_i\cap\Z^2}e^{t\la\xi,x-v_i\ra}\Big)\Td(t\la\xi,a\ra)\Td(t\la\xi,b\ra)-D+t\la\xi,b\ra\,\mu_{e_i}+t\la\xi,a\ra\,\mu_{e_{i-1}}.
+\end{equation}
+In Lean $\Psi_i$ (\lc{Psi}) is defined for an arbitrary linear ``frame'' $f$ ($f=$ \lc{linG} gives
+$\la\xi,\cdot\ra$; \lc{linL i} gives the local coordinates of \S\ref{sec:res}), $\mu_{v_i}$
+(\lc{muV}) is the (unique, \lc{muV\_unique}) power series with $t^2\la\xi,a\ra\la\xi,b\ra\mu_{v_i}=\Psi_i$,
+whose existence is Theorem E, and the equivalence of (\ref{eq:Psi}) with the paper's
+(\ref{eq:rec}) is the cleared-denominator identity \lc{vertex\_PS} (\S\ref{sec:exp}).
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 379:}
+\begin{lean}
+/-- `a = u_i` and `b = -u_{i-1}`: the primitive edge generators of the tangent cone at `vᵢ`. -/
+def va (i : ZMod n) : Lat := P.pu i
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 380:}
+\begin{lean}
+def vb (i : ZMod n) : Lat := -P.pu (i - 1)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 383:}
+\begin{lean}
+/-- `D = det(a, b) > 0`. -/
+def Dz (i : ZMod n) : ℤ := detZ (P.va i) (P.vb i)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 413:}
+\begin{lean}
+/-- The functional `det(a, x - vᵢ)`. -/
+def Fa (i : ZMod n) (x : Lat) : ℚ := detZ (P.va i) x - P.sv i
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 416:}
+\begin{lean}
+/-- The functional `det(u_{i-1}, x - vᵢ) = det(x - vᵢ, b)`. -/
+def Fb (i : ZMod n) (x : Lat) : ℚ := detZ (P.pu (i - 1)) x - P.sv (i - 1)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 426:}
+\begin{lean}
+/-- The lattice points of the fundamental parallelogram `vᵢ + [0,1) a + [0,1) b`. -/
+def boxSet (i : ZMod n) : Set Lat :=
+  {x | (0 ≤ P.Fa i x ∧ P.Fa i x < P.Dz i) ∧ (0 ≤ P.Fb i x ∧ P.Fb i x < P.Dz i)}
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 84:}
+\begin{lean}
+/-- `a`, `b`, `uᵢ` and the complement `wᵢ` as real vectors. -/
+def aR (i : ZMod n) : ℝ × ℝ := castR (toQ (P.va i))
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 85:}
+\begin{lean}
+def bR (i : ZMod n) : ℝ × ℝ := castR (toQ (P.vb i))
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 131:}
+\begin{lean}
+/-- `Ψᵢ = t² ⟨ξ,a⟩⟨ξ,b⟩ μ_{vᵢ}`, written in the frame `f`. -/
+def Psi (f : ℝ × ℝ → A) (i : ZMod n) : PS :=
+  (∑ x ∈ P.boxL i, lscale (f (castR (toQ x) - castR (P.v i))) (exp ℝ)) *
+      lscale (f (P.aR i)) Td * lscale (f (P.bR i)) Td -
+    PowerSeries.C (MvPolynomial.C (P.Dz i : ℝ)) +
+    X * PowerSeries.C (f (P.bR i)) * P.muE cm f i +
+    X * PowerSeries.C (f (P.aR i)) * P.muE cm f (i - 1)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 150:}
+\begin{lean}
+/-- The vertex function `μ_{vᵢ}` (a graded power series). -/
+def muV (i : ZMod n) : PS := Classical.choose (P.mu_vertex_analytic cm i)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 155:}
+\begin{lean}
+lemma Psi_eq_muV (i : ZMod n) :
+    P.Psi cm linG i = tl (P.aR i) * tl (P.bR i) * P.muV cm i := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 155:}
+\begin{lean}
+/-- `μ_{vᵢ}` is the unique power series with `t²⟨ξ,a⟩⟨ξ,b⟩ μ_{vᵢ} = Ψᵢ`. -/
+lemma muV_unique (i : ZMod n) {μ : PS} (h : P.Psi cm linG i = tl (P.aR i) * tl (P.bR i) * μ) :
+    μ = P.muV cm i := …
+\end{lean}
+
+
+\subsection{Analyticity}\label{sec:res}
+
+\begin{theorem}[E, \lc{mu\_vertex\_analytic}; Prop.~4.9 in dimension 2]
+For every rational polygon, complement map and vertex, $\Psi_i$ is divisible by
+$t^2\la\xi,a\ra\la\xi,b\ra$ in $A[[t]]$, with graded quotient. Equivalently, $\mu_{v_i}$ is a
+power series in $\xi$.
+\end{theorem}
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 259:}
+\begin{lean}
+/-- **Analyticity of the vertex function** (Berline–Vergne, Prop. 4.9, in dimension 2, for an
+arbitrary complement map): `Ψᵢ = t² ⟨ξ,a⟩ ⟨ξ,b⟩ μ_{vᵢ}` for a graded power series `μ_{vᵢ}`. -/
+theorem mu_vertex_analytic (i : ZMod n) :
+    ∃ μ : PS, Graded μ ∧
+      P.Psi cm linG i = X ^ 2 * PowerSeries.C (linG (P.aR i) * linG (P.bR i)) * μ := …
+\end{lean}
+
+
+\noindent\emph{Proof} (the paper's residue argument, made explicit).
+\begin{enumerate}
+\item \emph{Local coordinates.} With $\xi_0'=\la\xi,a\ra$, $\xi_1'=\la\xi,b\ra$, every
+$\la\xi,m\ra$ is $\frac{\det(m,b)}{D}\xi_0'+\frac{\det(a,m)}{D}\xi_1'$ (\lc{linL}); the algebra map
+\lc{iota} sending $\xi'_0,\xi'_1$ to $\la\xi,a\ra,\la\xi,b\ra$ carries $\Psi_i$ in the local frame
+to $\Psi_i$ in the global frame (\lc{iota\_linL}, \lc{map\_Psi}) and preserves gradedness. So it
+suffices to divide by $t^2\xi'_0\xi'_1$ in local coordinates.
+\item \emph{Division lemma} (\lc{exists\_graded\_quotient}, \lc{eq\_XY\_mul\_div}): a homogeneous
+polynomial of degree $k$ vanishing at one nonzero point of each coordinate axis has its
+coefficients of $\xi_0^k$ and $\xi_1^k$ equal to $0$, hence is divisible by $\xi_0\xi_1$; for
+$k<2$ it is $0$. Applied coefficientwise to a graded series vanishing on both axes, this gives a
+graded quotient by $t^2\xi_0\xi_1$.
+\item \emph{Restriction to $\la\xi,a\ra=0$} (\lc{ev\_axis1}, evaluation at local point $(0,D)$,
+i.e.\ $\la\xi,m\ra=\det(a,m)$). The term $t\la\xi,a\ra\mu_{e_{i-1}}$ dies, $\Td(t\la\xi,a\ra)$
+becomes $1$, $\Td(t\la\xi,b\ra)$ becomes $\Td(Dt)$, and --- whatever the complement map ---
+$\la\xi,w_i\ra/\det(u_i,w_i)$ becomes $\det(a,w_i)/\det(a,w_i)=1$, so $\mu_{e_i}$ becomes
+$B_{\tau_i}(t)$. The lattice points of $\Pi_i$ project bijectively under $\det(a,\cdot)$ onto
+$\lceil s_i\rceil,\dots,\lceil s_i\rceil+D-1$ (\lc{box\_sum}, using that $a$ is primitive: Bézout
+for surjectivity, $\ker\det(a,\cdot)\cap\Z^2=\Z a$ for injectivity). Hence
+\[\mathrm{ev}(\Psi_i)=\Big(\sum_{j<D}e^{(\tau_i+j)t}\Big)\Td(Dt)-D+Dt\,B_{\tau_i}(t),\]
+which vanishes by the one-dimensional identity \lc{residue\_1d}
+$\big(\sum_{j<D}e^{(\tau+j)t}\big)\Td(Dt)=D(1-tB_\tau(t))$.
+\item \emph{Restriction to $\la\xi,b\ra=0$} (\lc{ev\_axis0}) is symmetric, with the edge $e_{i-1}$,
+$u_{i-1}=-b$, $s_{i-1}=\det(u_{i-1},v_i)$ (\lc{sv\_pred}) and $\tau_{i-1}$. \qed
+\end{enumerate}
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 102:}
+\begin{lean}
+/-- The local coordinates at `vᵢ`: `m = c₀ a + c₁ b ↦ c₀ ξ₀ + c₁ ξ₁`. -/
+def linL (i : ZMod n) (m : ℝ × ℝ) : A :=
+  MvPolynomial.C (det m (P.bR i) / P.Dz i) * MvPolynomial.X 0 +
+    MvPolynomial.C (det (P.aR i) m / P.Dz i) * MvPolynomial.X 1
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 107:}
+\begin{lean}
+/-- The change of coordinates from local to global. -/
+def iota (i : ZMod n) : A →ₐ[ℝ] A := MvPolynomial.aeval ![linG (P.aR i), linG (P.bR i)]
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Formal.lean}, line 165:}
+\begin{lean}
+/-- The one-dimensional identity behind the vanishing of residues: for an integer `D > 0`,
+`(∑_{j<D} e^{(τ+j)t}) · Td(D t) = D (1 - t B_τ(t))`. -/
+theorem residue_1d (τ : ℝ) (D : ℕ) (hD : 0 < D) :
+    (∑ j ∈ range D, rescale (τ + j) (exp ℝ)) * rescale (D : ℝ) Td =
+      PowerSeries.C (D : ℝ) * (1 - X * Bser τ) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 228:}
+\begin{lean}
+/-- The lattice points of a half-open parallelogram project bijectively, under `detZ q` with `q`
+primitive along one side, onto `D` consecutive integers. -/
+theorem box_sum {M : Type*} [AddCommMonoid M] {q r : Lat} (hq : Int.gcd q.1 q.2 = 1)
+    (hr : detZ q r = 0) (hrq : ∀ y, detZ q y = 0 → ∃ k : ℤ, y = k • r)
+    (s : ℚ) (D : ℕ) (hD : 0 < D) (H : Lat → ℚ)
+    (hH : ∀ x (k : ℤ), H (x + k • r) = H x + k * D)
+    (Bx : Finset Lat)
+    (hBx : ∀ x, x ∈ Bx ↔ (0 ≤ (detZ q x : ℚ) - s ∧ (detZ q x : ℚ) - s < D) ∧
+      (0 ≤ H x ∧ H x < D))
+    (g : ℚ → M) :
+    ∑ x ∈ Bx, g ((detZ q x : ℚ) - s) = ∑ j ∈ range D, g (⌈s⌉ + j - s) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Formal.lean}, line 304:}
+\begin{lean}
+/-- **Division by `t² ξ₀ ξ₁`.** A graded series vanishing (as a series in `t`) on a nonzero point
+of each coordinate axis is `t² ξ₀ ξ₁` times a graded series. -/
+theorem exists_graded_quotient {Ψ : PS} (hΨ : Graded Ψ) {c₀ c₁ : ℝ} (h₀ : c₀ ≠ 0)
+    (h₁ : c₁ ≠ 0) (e₀ : ev ![c₀, 0] Ψ = 0) (e₁ : ev ![0, c₁] Ψ = 0) :
+    ∃ Q : PS, Graded Q ∧
+      Ψ = X ^ 2 * PowerSeries.C (MvPolynomial.X 0 * MvPolynomial.X 1) * Q := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 177:}
+\begin{lean}
+/-- The residue of `Ψᵢ` along `⟨ξ, a⟩ = 0` vanishes. -/
+lemma ev_axis1 (i : ZMod n) : ev ![0, (P.Dz i : ℝ)] (P.Psi cm (P.linL i) i) = 0 := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 214:}
+\begin{lean}
+/-- The residue of `Ψᵢ` along `⟨ξ, b⟩ = 0` vanishes. -/
+lemma ev_axis0 (i : ZMod n) : ev ![(P.Dz i : ℝ), 0] (P.Psi cm (P.linL i) i) = 0 := …
+\end{lean}
+
+
+\begin{remark}
+Unlike the paper, the proof needs neither the valuation property of $\mu$ (Prop.~4.7) nor a
+subdivision into unimodular cones: in dimension $2$ every tangent cone is simplicial, and the
+residue computation works directly for primitive (not necessarily unimodular) generators.
+\end{remark}
+
+%======================================================================
+\section{The exponential formula}\label{sec:exp}
+
+\begin{theorem}[F, \lc{exp\_EM}; Thm.~4.11(e) in dimension 2]
+In $A[[t]]$:
+\[\sum_{x\in P\cap\Z^2}E(x)=M(P)+\sum_i\mu_{e_i}\,M(e_i)+\sum_iE(v_i)\,\mu_{v_i},\]
+where $M(e_i)=\ell_iE(v_i)F(t\la\xi,e_i\ra)$ is the lattice-normalized exponential integral over the
+edge (\lc{Me}; \lc{Me\_mul\_tl}: $M(e_i)\cdot t\la\xi,u_i\ra=E(v_{i+1})-E(v_i)$).
+\end{theorem}
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 233:}
+\begin{lean}
+/-- The lattice-normalised exponential integral over the edge `[vᵢ, v_{i+1}]`:
+`M(eᵢ) = ℓᵢ E(vᵢ) F(t⟨ξ,eᵢ⟩)`, where `ℓᵢ = 1/rᵢ` is the lattice length of `eᵢ = ℓᵢ uᵢ`. -/
+def Me (i : ZMod n) : PS :=
+  PowerSeries.C (MvPolynomial.C (1 / (P.rq i : ℝ))) * E (P.toReal.v i) *
+    lscale (linG (P.toReal.e i)) Fser
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 237:}
+\begin{lean}
+lemma Me_mul_tl (i : ZMod n) :
+    P.Me i * tl (P.aR i) = E (P.toReal.v (i + 1)) - E (P.toReal.v i) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 291:}
+\begin{lean}
+/-- **The exponential local Euler–Maclaurin formula** (Berline–Vergne, Thm. 4.11(e), in
+dimension 2, for any complement map), as an identity in `A⟦t⟧`:
+`∑_{x ∈ P ∩ ℤ²} E(x) = M(P) + ∑ᵢ μ_{eᵢ} M(eᵢ) + ∑ᵢ μ_{vᵢ} E(vᵢ)`. -/
+theorem exp_EM :
+    ∑ x ∈ P.finSupp_ind_carrier.toFinset, E (cR x) =
+      mom (indR P.toReal.carrier) + ∑ i, P.muEG cm i * P.Me i +
+        ∑ i, E (P.toReal.v i) * P.muV cm i := …
+\end{lean}
+
+
+\noindent\emph{Proof.} (i) \emph{B in} \lc{KK} (\lc{brion\_KK}). Theorem B for the lattice-sum
+valuation \lc{epsVal} ($z^m\mapsto E(m)$, \lc{epsHom}) gives $\sum_xE(x)=\sum_iS(C_i)$ in \lc{KK},
+with $S(C_i)=N_i/((1-E(b))(1-E(a)))$ (\lc{epsVal\_cone\_prim}).
+(ii) \emph{Vertex recursion} (\lc{vertex\_PS}): from $t^2\la\xi,a\ra\la\xi,b\ra\mu_{v_i}=\Psi_i$
+and $\Td(t\la\xi,m\ra)(E(m)-1)=t\la\xi,m\ra$ one gets, with denominators cleared,
+\[N_i\cdot t\la\xi,a\ra t\la\xi,b\ra=(1-E(b))(1-E(a))\,E(v_i)\big(t^2\la\xi,a\ra\la\xi,b\ra\mu_{v_i}+D-t\la\xi,b\ra\mu_{e_i}-t\la\xi,a\ra\mu_{e_{i-1}}\big),\]
+which is (\ref{eq:rec}); divided out in \lc{KK} this is \lc{vertex\_KK}. (iii) \emph{Summation}: the cone terms $DE(v_i)/(t^2\la\xi,a\ra\la\xi,b\ra)$
+sum to $M(P)$ by Theorem C (rescaling $a,b$ to $e_i,-e_{i-1}$, \lc{Dz\_eq}); the two ray terms
+at $v_{i+1}$ and $v_i$ along the edge $e_i$ combine, using $b_{i+1}=-a_i$ and a cyclic shift, to
+$\mu_{e_i}(E(v_{i+1})-E(v_i))/(t\la\xi,u_i\ra)=\mu_{e_i}M(e_i)$. Finally all terms lie in
+$A[[t]]$, which injects into \lc{KK}. \qed
+
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 42:}
+\begin{lean}
+/-- The substitution `ℚ[ℤ²] → A⟦t⟧`, `z^m ↦ e^{t⟨ξ,m⟩}`. -/
+def epsHom : LP →ₐ[ℚ] PS := AddMonoidAlgebra.lift ℚ PS Lat expHom
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 90:}
+\begin{lean}
+/-- The lattice-sum valuation with values in `KK`, via `z^m ↦ E(m) = e^{t⟨ξ,m⟩}`. -/
+def epsVal : DiffVal Lat ℚ KK :=
+  latVal ((algebraMap PS KK).comp epsHom.toRingHom) fun v hv => by
+    change algebraMap PS KK (epsHom (1 - zz v)) ≠ 0
+    rw [epsHom_one_sub_zz]; exact algebraMap_ne_zero' (one_sub_E_ne_zero (cR_ne_zero hv))
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 139:}
+\begin{lean}
+/-- Discrete Brion with primitive boxes, in `KK`. -/
+theorem brion_KK :
+    algebraMap PS KK (∑ x ∈ P.finSupp_ind_carrier.toFinset, E (cR x)) =
+      ∑ i, algebraMap PS KK (∑ x ∈ (P.finSupp_indL i).toFinset, E (cR x)) /
+        algebraMap PS KK ((1 - E (P.bR i)) * (1 - E (P.aR i))) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 173:}
+\begin{lean}
+/-- The vertex identity in `A⟦t⟧` (cleared denominators). -/
+lemma vertex_PS (i : ZMod n) :
+    (∑ x ∈ (P.finSupp_indL i).toFinset, E (cR x)) * (tl (P.aR i) * tl (P.bR i)) =
+      ((1 - E (P.bR i)) * (1 - E (P.aR i))) *
+        (E (castR (P.v i)) * (tl (P.aR i) * tl (P.bR i) * P.muV cm i +
+          PowerSeries.C (MvPolynomial.C (P.Dz i : ℝ)) - tl (P.bR i) * P.muEG cm i -
+          tl (P.aR i) * P.muEG cm (i - 1))) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 259:}
+\begin{lean}
+/-- The vertex identity in `KK`: the cone generating function at `vᵢ`, split into its vertex,
+edge and cone-integral parts. -/
+lemma vertex_KK (i : ZMod n) : algebraMap PS KK (∑ x ∈ (P.finSupp_indL i).toFinset, E (cR x)) /
+    algebraMap PS KK ((1 - E (P.bR i)) * (1 - E (P.aR i))) =
+    algebraMap PS KK (E (P.toReal.v i) * P.muV cm i) +
+      algebraMap PS KK (PowerSeries.C (MvPolynomial.C (P.Dz i : ℝ)) * E (P.toReal.v i)) /
+        (algebraMap PS KK (tl (P.aR i)) * algebraMap PS KK (tl (P.bR i))) -
+      algebraMap PS KK (E (P.toReal.v i) * P.muEG cm i) / algebraMap PS KK (tl (P.aR i)) -
+      algebraMap PS KK (E (P.toReal.v i) * P.muEG cm (i - 1)) /
+        algebraMap PS KK (tl (P.bR i)) := …
+\end{lean}
+
+
+%======================================================================
+\section{The local Euler--Maclaurin formula}
+
+\subsection{Differential operators}
+For a graded series $F=\sum_k t^kF_k$, $F_k=\sum_{|\alpha|=k}F_\alpha\xi^\alpha$, the operator
+with symbol $F$ is $D(F)=\sum_\alpha F_\alpha\partial^\alpha$, $\partial^\alpha=
+\partial_0^{\alpha_0}\partial_1^{\alpha_1}$; on a polynomial $h$ only $|\alpha|\le\deg h$ contributes,
+so \lc{Dop F h} truncates at $\deg h$ (\lc{DopN N}: truncation at $N$). This is the paper's $D(\Phi)$:
+$D(F)e^{\la\xi,x\ra}=F(\xi)e^{\la\xi,x\ra}$ formally, and in particular
+$D(F)\la\eta,x\ra^d=\sum_kF_k(\eta)\frac{d!}{(d-k)!}\la\eta,x\ra^{d-k}$ (\lc{DopN\_linG\_pow}).
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 30:}
+\begin{lean}
+/-- `∂/∂xᵢ` as a linear map. -/
+def pdi (i : Fin 2) : A →ₗ[ℝ] A := (MvPolynomial.pderiv i : Derivation ℝ A A)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 33:}
+\begin{lean}
+/-- `∂^α = ∂₀^{α₀} ∂₁^{α₁}`. -/
+def pdL (α : Fin 2 →₀ ℕ) : A →ₗ[ℝ] A := pdi 0 ^ (α 0) * pdi 1 ^ (α 1)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 37:}
+\begin{lean}
+/-- The operator `D_N(F) = ∑_{k ≤ N} ∑_{|α| = k} F_α ∂^α` with symbol the graded series `F`,
+truncated at order `N`. -/
+def DopN (N : ℕ) (F : PS) : A →ₗ[ℝ] A :=
+  ∑ k ∈ range (N + 1), ∑ α ∈ (coeff k F).support, (coeff k F).coeff α • pdL α
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 42:}
+\begin{lean}
+/-- The differential operator `D(F)` with symbol `F`, applied to a polynomial `h` (only the
+terms of order `≤ deg h` matter). -/
+def Dop (F : PS) (h : A) : A := DopN h.totalDegree F h
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 108:}
+\begin{lean}
+/-- Evaluating `D_N(F) ⟨η,x⟩ᵈ` at `y` gives `d!` times the coefficient of `tᵈ` in
+`F(tη) e^{t⟨η,y⟩}`. -/
+lemma eval_DopN_linG_pow {F : PS} (hF : Graded F) {N d : ℕ} (hd : d ≤ N) (η y : ℝ × ℝ) :
+    MvPolynomial.eval (pt y) (DopN N F (linG η ^ d)) =
+      d.factorial * coeff d (ev (pt η) F * rescale (dot η y) (exp ℝ)) := …
+\end{lean}
+
+
+\subsection{Extraction}
+\begin{theorem}[G, \lc{local\_EM}; Thm.~5.2 in dimension 2]
+Formula (\ref{eq:main}) holds for every rational polygon, complement map and real polynomial $h$.
+\end{theorem}
+\noindent\emph{Proof.} Let $\mathcal L_N(h)$ be the difference of the two sides of
+(\ref{eq:main}) with $D$ truncated at order $N$ (\lc{Lfun}); it is linear in $h$.
+(1) For $h=\la\eta,x\ra^d$, $d\le N$, apply \lc{ev η} and take the coefficient of $t^d$ in
+Theorem F; multiplied by $d!$ each term becomes the corresponding term of (\ref{eq:main})
+(\lc{Lfun\_linG\_pow}): lattice points by $[t^d]e^{t\la\eta,x\ra}$, the polygon by the moment
+series, the vertices by \lc{eval\_DopN\_linG\_pow}, the edges by the same and
+$\int_0^1[t^d]G(t)e^{t(a+bs)}ds=[t^d]G(t)e^{at}F(bt)$ (\lc{integral\_coeff}).
+(2) Expanding $\la\eta,x\ra^d=\sum_j\binom dj\eta_0^j\eta_1^{d-j}x_0^jx_1^{d-j}$, the binary form
+$\sum_j\binom dj\mathcal L_N(x_0^jx_1^{d-j})\eta_0^j\eta_1^{d-j}$ vanishes for all $\eta$, so each
+$\mathcal L_N(x_0^jx_1^{d-j})=0$ (\lc{Lfun\_monomial}). (3) By linearity $\mathcal L_N(h)=0$
+whenever $\deg h\le N$ (\lc{Lfun\_eq\_zero}); take $N=\deg h$. \qed
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 161:}
+\begin{lean}
+/-- The lattice length `ℓᵢ = 1/rᵢ` of the edge `eᵢ`. -/
+def len (i : ZMod n) : ℝ := 1 / (P.rq i : ℝ)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 164:}
+\begin{lean}
+/-- The defect of the local Euler–Maclaurin formula at order `N`. -/
+def Lfun (N : ℕ) (h : A) : ℝ :=
+  ∑ x ∈ P.latPts, MvPolynomial.eval (pt (cR x)) h -
+    (∫ y in P.toReal.carrier, MvPolynomial.eval (pt y) h) -
+    ∑ i, P.len i * (∫ s in (0 : ℝ)..1,
+      MvPolynomial.eval (pt (P.toReal.v i + s • P.toReal.e i)) (DopN N (P.muEG cm i) h)) -
+    ∑ i, MvPolynomial.eval (pt (P.toReal.v i)) (DopN N (P.muV cm i) h)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 243:}
+\begin{lean}
+/-- The formula for `h = ⟨η, x⟩ᵈ`. -/
+theorem Lfun_linG_pow {N d : ℕ} (hd : d ≤ N) (η : ℝ × ℝ) : P.Lfun cm N (linG η ^ d) = 0 := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 317:}
+\begin{lean}
+/-- The formula for the monomials `x₀ʲ x₁ᵈ⁻ʲ`, by the binary-form argument. -/
+theorem Lfun_monomial {N d j : ℕ} (hd : d ≤ N) (hj : j ≤ d) :
+    P.Lfun cm N (MvPolynomial.X 0 ^ j * MvPolynomial.X 1 ^ (d - j)) = 0 := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/EM.lean}, line 346:}
+\begin{lean}
+/-- The defect vanishes on every polynomial of degree `≤ N`. -/
+theorem Lfun_eq_zero {N : ℕ} {h : A} (hN : h.totalDegree ≤ N) : P.Lfun cm N h = 0 := …
+\end{lean}
+
+
+%======================================================================
+\section{Pick's theorem from $\sum_v\mu_v=1$}\label{sec:pick}
+
+Throughout (except in Theorem N, which holds for rational polygons), $P$ is a convex lattice
+polygon (\lc{IsLattice}: every $v_i\in\Z^2$) and $c$ an arbitrary complement map. Then $\tau_j=0$ for every edge and $\mu_{e_j}=B_0(\la\xi,w_j\ra/\det(u_j,w_j))$.
+
+\begin{theorem}[M, \lc{sum\_muV}]
+$\sum_i\mu_{v_i}=1$ in $A[[t]]$.
+\end{theorem}
+\begin{theorem}[N, \lc{cornerSum\_indep}]
+For every rational polygon, $\sum_i\mu_{v_i}(0)$ does not depend on the complement map.
+\end{theorem}
+\begin{theorem}[P, \lc{pick\_boundary\_of\_cm}; Q, \lc{card\_bdPts}]
+For every complement map $c$, the local Euler--Maclaurin formula for $c$ with $h=1$ gives
+$\#(P\cap\Z^2)=\int_P1\,dx+\tfrac12\sum_i\ell_i+1$ (\lc{pick\_of\_cm}), and
+$\sum_i\ell_i=\#(\partial P\cap\Z^2)$, so
+\[\#(P\cap\Z^2)=\int_P1\,dx+\tfrac12\,\#(\partial P\cap\Z^2)+1.\]
+\end{theorem}
+\paragraph{Corner sum.} Put $\Sigma_c=\sum_i\big(D(\mu_{v_i})1\big)(v_i)=\sum_i\mu_{v_i}(0)$
+(\lc{cornerSum}). Since $D(F)1$ is the constant term of $F$ (\lc{Dop\_one}) and the constant
+term of $\mu_{e_i}=B_{\tau_i}(\cdot)$ is $-b_1(\tau_i)=\tfrac12-\tau_i$ whatever the complement map
+(\lc{coeff\_muEG\_eq}), Theorem G with $h=1$ gives, for \emph{every rational} polygon,
+\[\Sigma_c=\#(P\cap\Z^2)-\int_P1\,dx-\sum_i\ell_i\big(\tfrac12-\tau_i\big)\qquad(\lc{cornerSum\_eq}),\]
+so $\Sigma_c$ does not depend on $c$ (\lc{cornerSum\_indep}). For a lattice polygon
+$\tau_i=0$ and $\Sigma_c=1$ (\lc{cornerSum\_lattice}, the constant term of M), which gives
+\lc{pick\_of\_cm}. (The series $\mu_{v_i}$ themselves depend on $c$; for lattice polygons
+their sum does not, by M.) \lc{pick} and \lc{pick\_boundary} are the instances $c=$ \lc{stdCM}.
+The identification $\int_P1=\frac12\sum_i\det(v_i,v_{i+1})$ is not formalized.
+
+\paragraph{Boundary count (Q).} Over any ordered field, the half-open edge $[v_i,v_{i+1})$ is
+$\{y\in P:\ L_i(y)=0<L_{i+1}(y)\}$ (\lc{mem\_halfEdge\_iff}; a point with $L_i(y)=0$ is
+$v_i+te_i$ with $t=L_{i-1}(y)/\det(e_{i-1},e_i)$, \lc{on\_line}, and $L_m$ is affine along the edge
+with $L_m(v_k)\ge0$, $=0$ iff $k\in\{m,m+1\}$). These sets cover $\partial P$
+(\lc{halfEdge\_cover}: if also $L_{i+1}(y)=0$ then $y=v_{i+1}$) and are disjoint
+(\lc{halfEdge\_unique}). For a lattice polygon $e_i=\ell_iu_i$ with $\ell_i\in\N_{>0}$
+(\lc{edge\_lattice}, via \lc{detZ\_ker}), and $j\mapsto v_i+ju_i$ is a bijection from
+$\{0,\dots,\ell_i-1\}$ onto the lattice points of $[v_i,v_{i+1})$ (\lc{card\_halfEdgePts}).
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 523:}
+\begin{lean}
+/-- All vertices are lattice points. -/
+def IsLattice : Prop := ∀ i, ∃ w : Lat, P.v i = toQ w
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 684:}
+\begin{lean}
+/-- **The vertex functions of a convex lattice polygon sum to `1`**, for any complement map. -/
+theorem sum_muV (hP : P.IsLattice) : ∑ i, P.muV cm i = 1 := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 763:}
+\begin{lean}
+/-- The sum of the corner terms of the local Euler–Maclaurin formula for `h = 1`:
+`∑ᵢ (D(μ_{vᵢ}) 1)(vᵢ) = ∑ᵢ μ_{vᵢ}(0)`. -/
+def cornerSum (cm : ComplementMap) : ℝ := ∑ i, (coeff 0 (P.muV cm i)).coeff 0
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 767:}
+\begin{lean}
+/-- For any rational polygon, the corner sum is determined by the other terms with `h = 1`:
+`∑ᵢ μ_{vᵢ}(0) = #(P ∩ ℤ²) - Area(P) - ∑ᵢ ℓᵢ (½ - τᵢ)`. -/
+theorem cornerSum_eq (cm : ComplementMap) :
+    P.cornerSum cm = (P.latPts.card : ℝ) - (∫ _ in P.toReal.carrier, (1 : ℝ)) -
+      ∑ i, P.len i * coeff 0 (Bser (P.tau i)) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 778:}
+\begin{lean}
+/-- **The corner sum does not depend on the complement map** (any rational polygon). -/
+theorem cornerSum_indep (cm cm' : ComplementMap) : P.cornerSum cm = P.cornerSum cm' := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 784:}
+\begin{lean}
+/-- **For a lattice polygon the corner sum is `1`** (the constant term of `∑ᵢ μ_{vᵢ} = 1`). -/
+theorem cornerSum_lattice (cm : ComplementMap) (hP : P.IsLattice) : P.cornerSum cm = 1 := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 807:}
+\begin{lean}
+/-- **Pick's theorem**, extracted from the local Euler–Maclaurin formula for an *arbitrary*
+complement map `cm`: the constant terms are `½` on every edge and sum to `1` over the vertices,
+whatever `cm` is. -/
+theorem pick_of_cm (cm : ComplementMap) (hP : P.IsLattice) :
+    (P.latPts.card : ℝ) = (∫ _ in P.toReal.carrier, (1 : ℝ)) + (1 / 2) * ∑ i, P.len i + 1 := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Boundary.lean}, line 175:}
+\begin{lean}
+/-- The lattice points on the boundary of `P`. -/
+def bdPts : Finset Lat := P.latPts.filter fun x => ∃ i, P.L i (toQ x) = 0
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Boundary.lean}, line 228:}
+\begin{lean}
+/-- **The boundary count**: `#(∂P ∩ ℤ²) = ∑ᵢ ℓᵢ`. -/
+theorem card_bdPts (hP : P.IsLattice) : (P.bdPts.card : ℝ) = ∑ i, P.len i := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Boundary.lean}, line 249:}
+\begin{lean}
+/-- **Pick's theorem**, classical form, derived through any complement map `cm`:
+`#(P ∩ ℤ²) = Area(P) + #(∂P ∩ ℤ²)/2 + 1`. -/
+theorem pick_boundary_of_cm (cm : ComplementMap) (hP : P.IsLattice) :
+    (P.latPts.card : ℝ) = (∫ _ in P.toReal.carrier, (1 : ℝ)) + (P.bdPts.card : ℝ) / 2 + 1 := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Boundary.lean}, line 75:}
+\begin{lean}
+/-- The half-open edge `[vᵢ, vᵢ₊₁)` inside `P` is cut out by `Lᵢ = 0 < Lᵢ₊₁`. -/
+lemma mem_halfEdge_iff (i : ZMod n) (y : K × K) :
+    (y ∈ P.carrier ∧ P.L i y = 0 ∧ 0 < P.L (i + 1) y) ↔
+      ∃ t : K, 0 ≤ t ∧ t < 1 ∧ y = P.v i + t • P.e i := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Boundary.lean}, line 97:}
+\begin{lean}
+/-- A point lies on at most one half-open edge. -/
+lemma halfEdge_unique {i j : ZMod n} {y : K × K}
+    (hi : y ∈ P.carrier ∧ P.L i y = 0 ∧ 0 < P.L (i + 1) y)
+    (hj : y ∈ P.carrier ∧ P.L j y = 0 ∧ 0 < P.L (j + 1) y) : i = j := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Boundary.lean}, line 114:}
+\begin{lean}
+/-- Every boundary point lies on some half-open edge. -/
+lemma halfEdge_cover {i : ZMod n} {y : K × K} (hc : y ∈ P.carrier) (h : P.L i y = 0) :
+    ∃ j, y ∈ P.carrier ∧ P.L j y = 0 ∧ 0 < P.L (j + 1) y := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Boundary.lean}, line 178:}
+\begin{lean}
+/-- The lattice points of the half-open edge `[vᵢ, vᵢ₊₁)`. -/
+def halfEdgePts (i : ZMod n) : Finset Lat :=
+  P.latPts.filter fun x => P.L i (toQ x) = 0 ∧ 0 < P.L (i + 1) (toQ x)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Boundary.lean}, line 144:}
+\begin{lean}
+/-- For a lattice polygon, `eᵢ = ℓᵢ uᵢ` with `ℓᵢ` a positive integer, the lattice length. -/
+lemma edge_lattice (hP : P.IsLattice) (i : ZMod n) :
+    ∃ k : ℕ, 0 < k ∧ P.e i = (k : ℚ) • toQ (P.pu i) ∧ P.len i = k := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Boundary.lean}, line 188:}
+\begin{lean}
+/-- The half-open edge `[vᵢ, vᵢ₊₁)` contains `ℓᵢ` lattice points. -/
+lemma card_halfEdgePts (hP : P.IsLattice) (i : ZMod n) :
+    ((P.halfEdgePts i).card : ℝ) = P.len i := …
+\end{lean}
+
+
+\subsection{Lattice cones at the origin}
+No new analyticity is needed: the cones below only need $\mu$ as an element of \lc{KK}, because
+the final identity is about the polygon's own $\mu_{v_i}$, which are known to be power series (E).
+For $a,b\in\Z^2$ with $\det(a,b)>0$ let $K=\mathrm{cone}(a,b)=\{\det(x,b)\ge0,\ \det(a,x)\ge0\}$
+(\lc{coneF}); $\Delta_b\Delta_a[K]$ is the indicator of the half-open box $\{0\le\det(x,b),\det(a,x)<\det(a,b)\}$
+(\lc{diffs\_coneF}, from \lc{diffs\_quadrant}, like the polygon version
+\lc{diffs\_ind\_cone\_prim}). For the ray $\N c$ (\lc{rayF}) one has
+$\Delta_c[\N c]=[0]$, so $S(\N c)=1/(1-z^c)$; the half-plane $\{\det(u,\cdot)\ge0\}$ (\lc{hpF}) is
+$u$-invariant, so $S=0$. With the valuation \lc{epsVal} (values in \lc{KK}):
+\[S(a,b)=\frac{\sum_{x\in\mathrm{box}}E(x)}{(1-E(b))(1-E(a))}\ (\lc{SK}),\qquad R(c)=\frac1{1-E(c)}\ (\lc{RK}).\]
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 46:}
+\begin{lean}
+/-- The lattice cone `cone(a, b) = {x : det(x,b) ≥ 0, det(a,x) ≥ 0}` (for `det(a,b) > 0`). -/
+def coneF (a b : Lat) : Lat → ℚ := fun x => if 0 ≤ detZ x b ∧ 0 ≤ detZ a x then 1 else 0
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 50:}
+\begin{lean}
+/-- The lattice ray `ℕ c`. -/
+def rayF (c : Lat) : Lat → ℚ := fun x => if ∃ k : ℤ, 0 ≤ k ∧ x = k • c then 1 else 0
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 53:}
+\begin{lean}
+/-- The closed lattice half-plane to the left of `u`. -/
+def hpF (u : Lat) : Lat → ℚ := fun x => if 0 ≤ detZ u x then 1 else 0
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 74:}
+\begin{lean}
+/-- The box as a `Finset`. -/
+def boxZ (a b : Lat) : Finset Lat := (boxSetZ_finite a b).toFinset
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 210:}
+\begin{lean}
+/-- `S(cone(a,b)) ∈ KK`. -/
+def SK (a b : Lat) : KK :=
+  algebraMap PS KK (∑ x ∈ boxZ a b, E (cR x)) /
+    algebraMap PS KK ((1 - E (cR b)) * (1 - E (cR a)))
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 215:}
+\begin{lean}
+/-- `S(ℕ c) = 1/(1 - e^{t⟨ξ,c⟩}) ∈ KK`. -/
+def RK (c : Lat) : KK := 1 / algebraMap PS KK (1 - E (cR c))
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 217:}
+\begin{lean}
+lemma epsVal_coneF {a b : Lat} (hD : 0 < detZ a b) : epsVal.val (coneF a b) = SK a b := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 224:}
+\begin{lean}
+lemma epsVal_rayF {c : Lat} (hc : c ≠ 0) : epsVal.val (rayF c) = RK c := …
+\end{lean}
+
+
+\paragraph{Indicator identities on $\Z^2$.} With $c$ primitive,
+$\N c=\{\det(x,c)=0,\ \det(a,x)\ge0\}$ whenever $\det(a,c)>0$ (\lc{mem\_ray\_iff}, via
+\lc{detZ\_ker}). Using the three-term relation $\det(a,x)\det(c,b)=\det(a,c)\det(x,b)+\det(a,b)\det(c,x)$
+(\lc{detZ\_plucker}) and a case split on the sign of $\det(x,c)$:
+\[[\mathrm{cone}(a,b)]=[\mathrm{cone}(a,c)]+[\mathrm{cone}(c,b)]-[\N c]\quad(\det(a,b),\det(a,c),\det(c,b)>0),\]
+\[[\mathrm{cone}(u,v)]+[\mathrm{cone}(v,-u)]=[\det(u,\cdot)\ge0]+[\N v]\quad(\det(u,v)>0).\]
+Applying \lc{epsVal} (additivity, \lc{val\_add}, \lc{val\_sub}) gives
+$S(a,b)=S(a,c)+S(c,b)-R(c)$ and $S(u,v)+S(v,-u)=R(v)$.
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 167:}
+\begin{lean}
+/-- **Subdivision of a cone** on `ℤ²`: `[cone(a,b)] = [cone(a,c)] + [cone(c,b)] - [ℕ c]`. -/
+lemma coneF_subdiv {a b c : Lat} (hc : Int.gcd c.1 c.2 = 1) (hab : 0 < detZ a b)
+    (hac : 0 < detZ a c) (hcb : 0 < detZ c b) :
+    coneF a b = coneF a c + coneF c b - rayF c := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 199:}
+\begin{lean}
+/-- **Two cones filling a half-plane** on `ℤ²`:
+`[cone(u,v)] + [cone(v,-u)] = [det(u,·) ≥ 0] + [ℕ v]`. -/
+lemma coneF_halfPlane {u v : Lat} (hv : Int.gcd v.1 v.2 = 1) (huv : 0 < detZ u v) :
+    coneF u v + coneF v (-u) = hpF u + rayF v := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 238:}
+\begin{lean}
+/-- (S) for the generating functions. -/
+theorem SK_subdiv {a b c : Lat} (hc : Int.gcd c.1 c.2 = 1) (hab : 0 < detZ a b)
+    (hac : 0 < detZ a c) (hcb : 0 < detZ c b) :
+    SK a b = SK a c + SK c b - RK c := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 248:}
+\begin{lean}
+/-- (H) for the generating functions. -/
+theorem SK_halfPlane {u v : Lat} (hv : Int.gcd v.1 v.2 = 1) (huv : 0 < detZ u v) :
+    SK u v + SK v (-u) = RK v := …
+\end{lean}
+
+
+\paragraph{The function $\mu$ of a cone.} Let $\varphi(u)=B_0(\la\xi,w\ra/\det(u,w))$ with
+$w=c(u)$ (\lc{phiS}; the edge function of the line $\R u$, seen from its left), and
+$\beta(c)=B_0(\la\xi,c\ra)$ (\lc{betaS}). From \lc{Bser\_spec},
+$B_0(\ell)=\frac1{t\ell}+\frac1{1-e^{t\ell}}$ in \lc{KK} (\lc{B0\_KK}); hence
+$\beta(c)=R(c)+\frac1{t\la\xi,c\ra}$ (\lc{betaS\_KK}: $\beta$ is $S+I$ of the ray), and
+$B_0(\ell)+B_0(-\ell)=1$ (\lc{B0\_pair}), whence $\beta(c)+\beta(-c)=1$ and, by
+\lc{line\_invariant}, $\varphi(u)+\varphi(-u)=1$ (\lc{phiS\_pair}). Define, as in
+$S(K)=\mu(K)+\mu_aI(\N a)+\mu_bI(\N b)+I(K)$ with $I(\N c)=-1/t\la\xi,c\ra$,
+$I(K)=\det(a,b)/(t^2\la\xi,a\ra\la\xi,b\ra)$,
+\[\mu(a,b)=S(a,b)+\frac{\varphi(a)}{t\la\xi,a\ra}+\frac{\varphi(-b)}{t\la\xi,b\ra}
+-\frac{\det(a,b)}{t\la\xi,a\ra\,t\la\xi,b\ra}\qquad(\lc{muK}).\]
+The integral terms are additive by $\det(a,b)\la\xi,c\ra=\det(c,b)\la\xi,a\ra+\det(a,c)\la\xi,b\ra$
+(\lc{lK\_cramer}); the integral valuation \lc{fInt} is never used. Field algebra (\lc{S\_field}, \lc{H\_field}) gives:
+
+\begin{theorem}[(S) \lc{muK\_subdiv}, (H) \lc{muK\_halfPlane}]
+For primitive $c$ with $\det(a,b),\det(a,c),\det(c,b)>0$: $\mu(a,b)=\mu(a,c)+\mu(c,b)-\beta(c)$.
+For primitive $v$ with $\det(u,v)>0$: $\mu(u,v)+\mu(v,-u)=\beta(v)$.
+\end{theorem}
+These are the 2D core of the valuation property (Prop.~4.7) for cones at a lattice point.
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 333:}
+\begin{lean}
+/-- The linear form `⟨ξ, w⟩ / det(u, w)`. -/
+def hl (u w : ℝ × ℝ) : A := MvPolynomial.C (1 / det u w) * linG w
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 360:}
+\begin{lean}
+/-- The edge function `φ(u) = B₀(⟨ξ,w⟩/det(u,w))` of the line `ℝu` with the region on the left of
+`u`, `w` the chosen complement. -/
+def phiS (p : Lat) : PS := lscale (hl (cR p) (castR (cm.c (toQ p)))) (Bser 0)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 363:}
+\begin{lean}
+/-- `β(c) = B₀(⟨ξ, c⟩)`, the series `S(ℕc) + I(ℕc)` of a lattice ray. -/
+def betaS (c : Lat) : PS := lscale (linG (cR c)) (Bser 0)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 366:}
+\begin{lean}
+/-- `t⟨ξ, c⟩` in `KK`. -/
+def lK (c : Lat) : KK := algebraMap PS KK (tl (cR c))
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 395:}
+\begin{lean}
+/-- `μ(cone(a, b)) ∈ KK`, defined by
+`S(K) = μ(K) + φ(a) I(ℕa) + φ(-b) I(ℕb) + I(K)` with `I(ℕc) = -1/t⟨ξ,c⟩` and
+`I(K) = det(a,b)/(t⟨ξ,a⟩ t⟨ξ,b⟩)`. -/
+def muK (a b : Lat) : KK :=
+  SK a b + algebraMap PS KK (phiS cm a) / lK a + algebraMap PS KK (phiS cm (-b)) / lK b -
+    algebraMap PS KK (PowerSeries.C (MvPolynomial.C (detZ a b : ℝ))) / (lK a * lK b)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 303:}
+\begin{lean}
+/-- `B₀(ℓ) = 1/(tℓ) + 1/(1 - e^{tℓ})` in `KK`. -/
+lemma B0_KK {ℓ : A} (hℓ : ℓ ≠ 0) :
+    algebraMap PS KK (lscale ℓ (Bser 0)) =
+      1 / algebraMap PS KK (X * PowerSeries.C ℓ) +
+        1 / algebraMap PS KK (1 - lscale ℓ (exp ℝ)) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 319:}
+\begin{lean}
+/-- `B₀(y) + B₀(-y) = 1`. -/
+lemma B0_pair {ℓ : A} (hℓ : ℓ ≠ 0) : lscale ℓ (Bser 0) + lscale (-ℓ) (Bser 0) = 1 := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 374:}
+\begin{lean}
+/-- The two sides of a line: `φ(u) + φ(-u) = 1`. -/
+lemma phiS_pair {p : Lat} (hp : p ≠ 0) : phiS cm p + phiS cm (-p) = 1 := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 389:}
+\begin{lean}
+lemma betaS_KK {c : Lat} (hc : c ≠ 0) : algebraMap PS KK (betaS c) = RK c + 1 / lK c := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 403:}
+\begin{lean}
+/-- Additivity of the integrals: `det(a,b) ⟨ξ,c⟩ = det(c,b) ⟨ξ,a⟩ + det(a,c) ⟨ξ,b⟩`. -/
+lemma lK_cramer (a b c : Lat) :
+    algebraMap PS KK (PowerSeries.C (MvPolynomial.C (detZ a b : ℝ))) * lK c =
+      algebraMap PS KK (PowerSeries.C (MvPolynomial.C (detZ c b : ℝ))) * lK a +
+        algebraMap PS KK (PowerSeries.C (MvPolynomial.C (detZ a c : ℝ))) * lK b := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 436:}
+\begin{lean}
+/-- **(S)**: for a primitive `c` inside `cone(a, b)`, `μ(a,b) = μ(a,c) + μ(c,b) - B₀(⟨ξ,c⟩)`. -/
+theorem muK_subdiv {a b c : Lat} (hc : Int.gcd c.1 c.2 = 1) (hab : 0 < detZ a b)
+    (hac : 0 < detZ a c) (hcb : 0 < detZ c b) :
+    muK cm a b = muK cm a c + muK cm c b - algebraMap PS KK (betaS c) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 446:}
+\begin{lean}
+/-- **(H)**: for primitive `v` with `det(u,v) > 0`, `μ(u,v) + μ(v,-u) = B₀(⟨ξ,v⟩)`. -/
+theorem muK_halfPlane {u v : Lat} (hv : Int.gcd v.1 v.2 = 1) (huv : 0 < detZ u v) :
+    muK cm u v + muK cm v (-u) = algebraMap PS KK (betaS v) := …
+\end{lean}
+
+
+\subsection{The bridge}
+At a lattice vertex $v_i=w$ the primitive box is the box at $0$ translated by $w$
+(\lc{sum\_boxL\_eq}), $\tau=0$, and $\mu_{e_j}=\varphi(u_j)$ (\lc{muEG\_eq}, by
+\lc{line\_invariant}, since $u_j$ is a positive multiple of $e_j$). Dividing \lc{vertex\_KK} by
+$E(w)$ gives $\mu_{v_i}=\mu(T_i)$, $T_i=\mathrm{cone}(u_i,-u_{i-1})$ the tangent cone moved to
+the origin (\lc{muV\_eq\_muK}).
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 531:}
+\begin{lean}
+lemma muEG_eq (hP : P.IsLattice) (j : ZMod n) : P.muEG cm j = phiS cm (P.pu j) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 539:}
+\begin{lean}
+/-- At a lattice vertex `vᵢ = w`, the primitive box is the box at the origin translated by `w`. -/
+lemma sum_boxL_eq {i : ZMod n} {w : Lat} (hw : P.v i = toQ w) :
+    ∑ x ∈ P.boxL i, E (cR x) = E (cR w) * ∑ y ∈ boxZ (P.va i) (P.vb i), E (cR y) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 573:}
+\begin{lean}
+/-- **The bridge**: at a lattice vertex, `μ_{vᵢ} = μ(Tᵢ)` for the tangent cone moved to the
+origin, `Tᵢ = cone(uᵢ, -uᵢ₋₁)`. -/
+theorem muV_eq_muK (hP : P.IsLattice) (i : ZMod n) :
+    algebraMap PS KK (P.muV cm i) = muK cm (P.va i) (P.vb i) := …
+\end{lean}
+
+
+\subsection{The function $G$ and the sum}
+Fix a primitive $d$ not parallel to any $u_i$; $d=(1,M)$, $M=1+\sum_i|u_{i,2}|$, works
+(\lc{exists\_dir}). For $u$ not parallel to $d$ put (\lc{Gf})
+\[G(u)=\mu(u,d)\ \text{if }\det(u,d)>0,\qquad G(u)=\beta(d)-\mu(d,u)\ \text{otherwise}.\]
+Then $G(-u)=G(u)$ by (H) (\lc{Gf\_neg}), and for primitive $a,b$ with $\det(a,b)>0$
+\[\mu(a,b)=G(a)-G(b)+\kappa,\quad \kappa=[\det(a,d)<0]\beta(a)+[\det(b,d)>0]\beta(b)-[\det(a,d)<0][\det(b,d)>0]\]
+(\lc{four\_case}): if $d$, $b$ or $a$ lies inside the relevant cone this is one application of (S)
+(with $c=d$ in $\mathrm{cone}(a,b)$, $c=b$ in $\mathrm{cone}(a,d)$, $c=a$ in $\mathrm{cone}(d,b)$);
+if $\det(a,d)<0<\det(b,d)$ then $-d\in\mathrm{cone}(a,b)$, and (S) with $c=-d$, (H) twice and
+$\beta(d)+\beta(-d)=1$ give it. Summing over $T_i=\mathrm{cone}(u_i,-u_{i-1})$, the $G$'s telescope
+($G(-u_{i-1})=G(u_{i-1})$, cyclic shift); with $N_i=[\det(u_i,d)<0]$ the $\beta$ terms pair up as
+$N_i(\beta(u_i)+\beta(-u_i))=N_i$, leaving $\sum_iN_i(1-N_{i-1})$, the number of sign changes
+$+\to-$ of $\det(u_i,d)$. There is exactly one (\lc{switch\_count}): existence by \lc{exists\_switch}
+since $\sum_i\det(e_i,d)=0$; uniqueness by \lc{switch\_unique} (used for Brianchon--Gram) at the point
+$x=v_0-Rd$, $R$ large, where $L_i(x)\ge0\iff\det(e_i,d)<0$.
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 458:}
+\begin{lean}
+/-- `G(u) = μ(cone(u,d))` if `det(u,d) > 0`, and `B₀(⟨ξ,d⟩) - μ(cone(d,u))` otherwise. -/
+def Gf (d u : Lat) : KK :=
+  if 0 < detZ u d then muK cm u d else algebraMap PS KK (betaS d) - muK cm d u
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 475:}
+\begin{lean}
+/-- The correction term of the four-case lemma. -/
+def kap (d a b : Lat) : KK :=
+  (if detZ a d < 0 then algebraMap PS KK (betaS a) else 0) +
+    (if 0 < detZ b d then algebraMap PS KK (betaS b) else 0) -
+    (if detZ a d < 0 ∧ 0 < detZ b d then 1 else 0)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 462:}
+\begin{lean}
+/-- `G(-u) = G(u)`, from the half-plane identity. -/
+lemma Gf_neg {d u : Lat} (hd : Int.gcd d.1 d.2 = 1) (hud : detZ u d ≠ 0) :
+    Gf cm d (-u) = Gf cm d u := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 481:}
+\begin{lean}
+/-- **Four-case lemma**: `μ(cone(a,b)) = G(a) - G(b) + κ(a,b)`. -/
+theorem four_case {d a b : Lat} (hd : Int.gcd d.1 d.2 = 1) (ha : Int.gcd a.1 a.2 = 1)
+    (hb : Int.gcd b.1 b.2 = 1) (hab : 0 < detZ a b) (had : detZ a d ≠ 0) (hbd : detZ b d ≠ 0) :
+    muK cm a b = Gf cm d a - Gf cm d b + kap d a b := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 593:}
+\begin{lean}
+/-- A primitive direction `d = (1, M)` not parallel to any edge. -/
+lemma exists_dir : ∃ d : Lat, Int.gcd d.1 d.2 = 1 ∧ ∀ i, detZ (P.pu i) d ≠ 0 := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 613:}
+\begin{lean}
+/-- In direction `d`, the sign of `det(uᵢ, d)` changes from `+` to `-` exactly once. -/
+theorem switch_count {d : Lat} (hnd : ∀ i, detZ (P.pu i) d ≠ 0) :
+    ∑ i, (if detZ (P.pu i) d < 0 ∧ ¬ detZ (P.pu (i - 1)) d < 0 then (1 : KK) else 0) = 1 := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 739:}
+\begin{lean}
+/-- `D(F)` applied to the constant `1` is the constant term of `F`. -/
+lemma Dop_one (F : PS) : Dop F 1 = MvPolynomial.C ((coeff 0 F).coeff 0) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 752:}
+\begin{lean}
+/-- The constant term of `μ_{eᵢ}` is `-b₁(τᵢ) = ½ - τᵢ`, whatever the complement map. -/
+lemma Polygon.coeff_muEG_eq {n : ℕ} [NeZero n] (P : Polygon ℚ n) (cm : ComplementMap)
+    (i : ZMod n) : (coeff 0 (P.muEG cm i)).coeff 0 = coeff 0 (Bser (P.tau i)) := …
+\end{lean}
+
+
+%======================================================================
+\section{The explicit formula at a unimodular vertex}\label{sec:unimod}
+
+Let $v=v_i$ be a vertex of a rational polygon whose tangent cone is \emph{unimodular}
+(\lc{IsUnimodular}): the primitive edge vectors $a=u_i$, $b=-u_{i-1}$ satisfy $\det(a,b)=1$
+(\lc{Dz i = 1}), so $(a,b)$ is a basis of $\Z^2$. Write $v=s_1a+s_2b$, so $s_2=\det(a,v)$ and
+$s_1=\det(v,b)$, which are the quantities $s_i$, $s_{i-1}$ of \lc{sv}, and put
+$\tau_1=\tau_{i-1}=\lceil s_1\rceil-s_1$, $\tau_2=\tau_i=\lceil s_2\rceil-s_2$, $y_c=t\la\xi,c\ra$.
+The primitive box at $v$ is then the single point $\lceil s_1\rceil a+\lceil s_2\rceil b
+=v+\tau_1a+\tau_2b$ (\lc{boxL\_unimodular}, \lc{cR\_boxPt}), and the vertex identity
+(\lc{vertex\_KK}) solved for $\mu_v$ gives:
+
+\begin{theorem}[U, \lc{muV\_unimodular}, \lc{muV\_unimodular\_PS}]
+In \lc{KK},
+\[\mu_v=\frac{e^{\tau_1y_a+\tau_2y_b}}{(1-e^{y_b})(1-e^{y_a})}+\frac{\mu_{e_i}}{y_a}
++\frac{\mu_{e_{i-1}}}{y_b}-\frac1{y_ay_b},\]
+and, without denominators, in $A[[t]]$,
+\[y_ay_b\,\mu_v=y_ay_b\,B_{\tau_1}(y_a)B_{\tau_2}(y_b)+y_b\big(\mu_{e_i}-B_{\tau_2}(y_b)\big)
++y_a\big(\mu_{e_{i-1}}-B_{\tau_1}(y_a)\big).\]
+\end{theorem}
+The first form is the formula of the paper with the complement map in place of the orthogonal
+projection. The second follows from $e^{\tau y}/(1-e^y)=B_\tau(y)-1/y$ (\lc{Bser\_KK}, the
+general-$\tau$ version of the identity \lc{B0\_KK} used for Pick). In it the edge functions are
+$\mu_{e_i}=B_{\tau_2}(h_a)$ and $\mu_{e_{i-1}}=B_{\tau_1}(h_b)$ with
+\[h_a=\la\xi,b\ra+\kappa_a\la\xi,a\ra,\quad h_b=\la\xi,a\ra+\kappa_b\la\xi,b\ra,\qquad
+\kappa_a=\frac{\det(w_i,b)}{\det(a,w_i)},\quad\kappa_b=\frac{\det(a,w_{i-1})}{\det(w_{i-1},b)}\]
+(\lc{muEG\_unimodular}, \lc{muEG\_pred\_unimodular}, \lc{kappaA}, \lc{kappaB}); since
+$h_a\equiv\la\xi,b\ra$ mod $\la\xi,a\ra$ and $h_b\equiv\la\xi,a\ra$ mod $\la\xi,b\ra$, the right side is visibly
+divisible by $y_ay_b$, which reproves Theorem E at such a vertex.
+
+\begin{theorem}[V, \lc{coeff\_muV\_unimodular}, \lc{constCoeff\_muV\_unimodular},
+\lc{constCoeff\_muV\_ofScalarProduct}]
+For any complement map,
+\[\mu_v(0)=\big(\tfrac12-\tau_1\big)\big(\tfrac12-\tau_2\big)-\kappa_a\,\frac{b_2(\tau_2)}2-\kappa_b\,\frac{b_2(\tau_1)}2,
+\qquad b_2(\tau)=\tau^2-\tau+\tfrac16,\]
+and for the $Q$-orthogonal complement (\lc{ofScalarProduct}) $\kappa_a=-Q(a,b)/Q(a,a)$ and
+$\kappa_b=-Q(a,b)/Q(b,b)$ (\lc{kappaA\_ofScalarProduct}, \lc{kappaB\_ofScalarProduct}), so that
+\[\mu_v(0)=\big(\tfrac12-\tau_1\big)\big(\tfrac12-\tau_2\big)
++\frac{Q(a,b)}{Q(a,a)}\Big(\tfrac1{12}-\tfrac{\tau_2}2+\tfrac{\tau_2^2}2\Big)
++\frac{Q(a,b)}{Q(b,b)}\Big(\tfrac1{12}-\tfrac{\tau_1}2+\tfrac{\tau_1^2}2\Big).\]
+\end{theorem}
+The proof takes the coefficient of $t^2$ in the second form of U: the left side gives
+$\la\xi,a\ra\la\xi,b\ra\,\mu_v(0)$, the right side $\la\xi,a\ra\la\xi,b\ra$ times the stated
+constant, using only the first two coefficients $B_\tau(0)=\frac12-\tau$ and
+$B_\tau'(0)=-b_2(\tau)/2$ (\lc{coeff\_zero\_Bser}, \lc{coeff\_one\_Bser}); one then cancels
+$\la\xi,a\ra\la\xi,b\ra\ne0$ in the domain $A$. At a unimodular lattice vertex this is
+$\frac14+\frac1{12}\big(\frac{Q(a,b)}{Q(a,a)}+\frac{Q(a,b)}{Q(b,b)}\big)$ (\lc{constCoeff\_muV\_lattice});
+for instance each corner of the unit square contributes $\frac14$ for the standard scalar product.
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 72:}
+\begin{lean}
+/-- The vertex `vᵢ` has a unimodular tangent cone. -/
+def IsUnimodular (i : ZMod n) : Prop := P.Dz i = 1
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 75:}
+\begin{lean}
+/-- The unique lattice point of the primitive box: `⌈s₁⌉ a + ⌈s₂⌉ b`. -/
+def boxPt (i : ZMod n) : Lat := ⌈P.sv (i - 1)⌉ • P.va i + ⌈P.sv i⌉ • P.vb i
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 80:}
+\begin{lean}
+/-- At a unimodular vertex the primitive box is the single point `boxPt`. -/
+lemma boxL_unimodular {i : ZMod n} (hU : P.IsUnimodular i) : P.boxL i = {P.boxPt i} := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 114:}
+\begin{lean}
+/-- The box point, seen from the vertex: `boxPt - vᵢ = τᵢ₋₁ a + τᵢ b`. -/
+lemma cR_boxPt {i : ZMod n} (hU : P.IsUnimodular i) :
+    cR (P.boxPt i) = P.toReal.v i + (P.tau (i - 1) • P.aR i + P.tau i • P.bR i) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 146:}
+\begin{lean}
+/-- **The Berline–Vergne formula for a unimodular vertex** (formula (25) of their paper, arXiv
+    v3):
+`μ_{vᵢ} = e^{τᵢ₋₁ y_a + τᵢ y_b}/((1 - e^{y_b})(1 - e^{y_a})) + μ_{eᵢ}/y_a + μ_{eᵢ₋₁}/y_b - 1/(y_a
+    y_b)`,
+with `y_c = t⟨ξ, c⟩`. -/
+theorem muV_unimodular {i : ZMod n} (hU : P.IsUnimodular i) :
+    algebraMap PS KK (P.muV cm i) =
+      algebraMap PS KK (E (P.tau (i - 1) • P.aR i + P.tau i • P.bR i)) /
+          algebraMap PS KK ((1 - E (P.bR i)) * (1 - E (P.aR i))) +
+        algebraMap PS KK (P.muEG cm i) / algebraMap PS KK (tl (P.aR i)) +
+        algebraMap PS KK (P.muEG cm (i - 1)) / algebraMap PS KK (tl (P.bR i)) -
+        1 / (algebraMap PS KK (tl (P.aR i)) * algebraMap PS KK (tl (P.bR i))) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 182:}
+\begin{lean}
+/-- `y_a y_b μ = y_a y_b B_{τ₁}(y_a) B_{τ₂}(y_b) + y_b (μ_{eᵢ} - B_{τ₂}(y_b)) + y_a (μ_{eᵢ₋₁} -
+    B_{τ₁}(y_a))`:
+formula (25) with `e^{τy}/(1 - e^y) = B_τ(y) - 1/y`. Since `μ_{eᵢ} = B_{τ₂}(h_a)` and `h_a ≡ y_b`
+modulo `y_a`, the right side is visibly divisible by `y_a y_b`. -/
+theorem muV_unimodular_PS {i : ZMod n} (hU : P.IsUnimodular i) :
+    tl (P.aR i) * tl (P.bR i) * P.muV cm i =
+      tl (P.aR i) * tl (P.bR i) *
+          (lscale (linG (P.aR i)) (Bser (P.tau (i - 1))) *
+            lscale (linG (P.bR i)) (Bser (P.tau i))) +
+        tl (P.bR i) * (P.muEG cm i - lscale (linG (P.bR i)) (Bser (P.tau i))) +
+        tl (P.aR i) * (P.muEG cm (i - 1) - lscale (linG (P.aR i)) (Bser (P.tau (i - 1)))) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 223:}
+\begin{lean}
+/-- `κ_a`, defined by `h_a = ⟨ξ, b⟩ + κ_a ⟨ξ, a⟩` for the edge `eᵢ` with complement `w`. -/
+def kappaA (i : ZMod n) : ℝ := det (P.wR cm i) (P.bR i) / det (P.aR i) (P.wR cm i)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 227:}
+\begin{lean}
+/-- `κ_b`, defined by `h_b = ⟨ξ, a⟩ + κ_b ⟨ξ, b⟩` for the edge `eᵢ₋₁` with complement `w'`. -/
+def kappaB (i : ZMod n) : ℝ := det (P.aR i) (P.wR cm (i - 1)) / det (P.wR cm (i - 1)) (P.bR i)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 245:}
+\begin{lean}
+/-- The edge function at `eᵢ` is `B_{τᵢ}` evaluated at `h_a = ⟨ξ,b⟩ + κ_a ⟨ξ,a⟩`. -/
+lemma muEG_unimodular {i : ZMod n} (hU : P.IsUnimodular i) :
+    P.muEG cm i = lscale (linG (P.bR i) + MvPolynomial.C (P.kappaA cm i) * linG (P.aR i))
+      (Bser (P.tau i)) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 276:}
+\begin{lean}
+/-- **The constant term at a unimodular vertex** (formula (26) of Berline–Vergne, for any
+complement map): `μ_{vᵢ}(0) = B_{τ₁}(0) B_{τ₂}(0) + κ_a B'_{τ₂}(0) + κ_b B'_{τ₁}(0)`, where
+`B_τ(0)`, `B'_τ(0)` are the first two coefficients of `Bser τ`. -/
+theorem coeff_muV_unimodular {i : ZMod n} (hU : P.IsUnimodular i) :
+    coeff 0 (P.muV cm i) = MvPolynomial.C
+      (coeff 0 (Bser (P.tau (i - 1))) * coeff 0 (Bser (P.tau i)) +
+        P.kappaA cm i * coeff 1 (Bser (P.tau i)) +
+        P.kappaB cm i * coeff 1 (Bser (P.tau (i - 1)))) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 294:}
+\begin{lean}
+/-- Formula (26) with the Bernoulli numbers evaluated:
+`μ_{vᵢ}(0) = (½ - τ₁)(½ - τ₂) - κ_a (τ₂² - τ₂ + 1/6)/2 - κ_b (τ₁² - τ₁ + 1/6)/2`. -/
+theorem constCoeff_muV_unimodular {i : ZMod n} (hU : P.IsUnimodular i) :
+    (coeff 0 (P.muV cm i)).coeff 0 =
+      (1 / 2 - P.tau (i - 1)) * (1 / 2 - P.tau i) -
+        P.kappaA cm i * (P.tau i ^ 2 - P.tau i + 1 / 6) / 2 -
+        P.kappaB cm i * (P.tau (i - 1) ^ 2 - P.tau (i - 1) + 1 / 6) / 2 := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 308:}
+\begin{lean}
+/-- The bilinear form of a scalar product. -/
+def ScalarProduct.form (Q : ScalarProduct) (x y : ℚ × ℚ) : ℚ :=
+  Q.q₁₁ * x.1 * y.1 + Q.q₁₂ * (x.1 * y.2 + x.2 * y.1) + Q.q₂₂ * x.2 * y.2
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 316:}
+\begin{lean}
+/-- For the `Q`-orthogonal complement, `κ_a = -Q(a,b)/Q(a,a)`. -/
+lemma kappaA_ofScalarProduct (Q : ScalarProduct) (i : ZMod n) :
+    P.kappaA (ComplementMap.ofScalarProduct Q) i =
+      ((-(Q.form (toQ (P.va i)) (toQ (P.vb i)) / Q.form (toQ (P.va i)) (toQ (P.va i))) : ℚ) : ℝ)
+          := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 373:}
+\begin{lean}
+/-- **Formula (26) of Berline–Vergne**: for the `Q`-orthogonal complement and a unimodular vertex
+`vᵢ = s₁ a + s₂ b`, with `τ₁ = ⌈s₁⌉ - s₁`, `τ₂ = ⌈s₂⌉ - s₂`,
+`μ(0) = (½ - τ₁)(½ - τ₂) + Q(a,b)/Q(a,a) (1/12 - τ₂/2 + τ₂²/2) + Q(a,b)/Q(b,b) (1/12 - τ₁/2 +
+    τ₁²/2)`. -/
+theorem constCoeff_muV_ofScalarProduct (Q : ScalarProduct) {i : ZMod n}
+    (hU : P.IsUnimodular i) :
+    (coeff 0 (P.muV (ComplementMap.ofScalarProduct Q) i)).coeff 0 =
+      (1 / 2 - P.tau (i - 1)) * (1 / 2 - P.tau i) +
+        (Q.form (toQ (P.va i)) (toQ (P.vb i)) / Q.form (toQ (P.va i)) (toQ (P.va i)) : ℚ) *
+          (1 / 12 - P.tau i / 2 + P.tau i ^ 2 / 2) +
+        (Q.form (toQ (P.va i)) (toQ (P.vb i)) / Q.form (toQ (P.vb i)) (toQ (P.vb i)) : ℚ) *
+          (1 / 12 - P.tau (i - 1) / 2 + P.tau (i - 1) ^ 2 / 2) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Unimodular.lean}, line 387:}
+\begin{lean}
+/-- At a unimodular *lattice* vertex (`τ₁ = τ₂ = 0`):
+`μ(0) = 1/4 + (Q(a,b)/Q(a,a) + Q(a,b)/Q(b,b))/12`. -/
+theorem constCoeff_muV_lattice (Q : ScalarProduct) (hP : P.IsLattice) {i : ZMod n}
+    (hU : P.IsUnimodular i) :
+    (coeff 0 (P.muV (ComplementMap.ofScalarProduct Q) i)).coeff 0 =
+      1 / 4 + ((Q.form (toQ (P.va i)) (toQ (P.vb i)) / Q.form (toQ (P.va i)) (toQ (P.va i)) : ℚ) +
+        (Q.form (toQ (P.va i)) (toQ (P.vb i)) / Q.form (toQ (P.vb i)) (toQ (P.vb i)) : ℚ)) / 12 :=
+            …
+\end{lean}
+
+
+%======================================================================
+\section{Relation to the paper; what is not formalized}
+
+\begin{itemize}
+\item \emph{Dimension.} Only $\dim V=2$, $\Lambda=\Z^2$. The general constructions of
+\S4 (the family $\mu_W$ over all quotient spaces, Prop.~4.2) are replaced by the explicit
+functions above: $\mu$ of the polygon itself is $1$, of an edge is $B_\tau$ (eq.~(mudim1bis)), of a
+vertex is $\mu_{v_i}$; the 2D content of Prop.~4.2 is the recursion (\ref{eq:rec}).
+\item \emph{Analytic vs.\ formal.} The paper's $\mu$ are analytic functions near $0$; here they are
+formal power series (Taylor series). Convergence is not formalized and is not needed for
+Thm.~5.2. Likewise $I$ and $S$ are used as elements of fraction fields; integrals over $P$ are
+genuine Lebesgue integrals, entering only through the moments of $P$.
+\item \emph{Complement maps.} The paper's orthogonal projection is replaced by an arbitrary
+complement map; for $\mu_{e_j}$ we use $c(e_j)$ for the edge direction $e_j$.
+\item \emph{Not formalized:} the valuation property of $\mu$ (Prop.~4.7) in general (only its 2D
+core (S), (H) for cones at lattice points, \S\ref{sec:pick}) and Cor.~4.8; the identification
+$\int_P1=\frac12\sum_i\det(v_i,v_{i+1})$;
+the properties of Prop.~4.5 (invariance, equivariance, product rule) and the uniqueness
+statement for the whole family; computability (Thm.~4.12); the Todd class (Thm.~4.13);
+the Ehrhart section~6; the explicit formulas of \S7 for non-unimodular cones (Prop.~7.1; the
+unimodular case is \S\ref{sec:unimod}). The example file only checks
+that the triangle of Example~7.4 satisfies the hypotheses of \lc{Polygon}; nothing is computed.
+\item \emph{Hypotheses.} Polygons are strictly convex (no three collinear vertices) and listed
+counterclockwise; $P$ is defined by its supporting half-planes.
+\end{itemize}
+
+\appendix
+\section{Further Lean statements}
+\noindent{\footnotesize\texttt{Brion2D/DiffVal.lean}, line 42:}
+\begin{lean}
+/-- Iterated difference operators. -/
+def diffs (l : List G) (f : G → R) : G → R := l.foldr diff f
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/DiffVal.lean}, line 166:}
+\begin{lean}
+/-- The denominator `∏_{v ∈ l} (1 - ε(v))`. -/
+def den (l : List G) : F := (l.map fun v => 1 - V.ε v).prod
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/DiffVal.lean}, line 245:}
+\begin{lean}
+lemma val_add (hf : V.Adm f) (hg : V.Adm g) : V.val (f + g) = V.val f + V.val g := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/DiffVal.lean}, line 212:}
+\begin{lean}
+lemma val_of_good (hf : V.good f) : V.val f = V.T f := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/GenFun.lean}, line 29:}
+\begin{lean}
+/-- The lattice `ℤ²`. -/
+abbrev Lat := ℤ × ℤ
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/GenFun.lean}, line 32:}
+\begin{lean}
+/-- Laurent polynomials in two variables, `ℚ[ℤ²]`. -/
+abbrev LP := AddMonoidAlgebra ℚ Lat
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/GenFun.lean}, line 35:}
+\begin{lean}
+/-- The field of rational functions in two variables. -/
+abbrev K := FractionRing LP
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/GenFun.lean}, line 38:}
+\begin{lean}
+/-- The monomial `z^v`. -/
+def zz (v : Lat) : LP := AddMonoidAlgebra.single v 1
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/GenFun.lean}, line 43:}
+\begin{lean}
+/-- `f` has finite support. -/
+abbrev FinSupp (f : Lat → ℚ) : Prop := (Function.support f).Finite
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/GenFun.lean}, line 70:}
+\begin{lean}
+/-- The Laurent polynomial `∑ₓ f x · z^x` of a finitely supported `f`. -/
+def toLP (f : Lat → ℚ) (hf : FinSupp f) : LP :=
+  AddMonoidAlgebra.ofCoeff (Finsupp.ofSupportFinite f hf)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/GenFun.lean}, line 136:}
+\begin{lean}
+/-- `f` is admissible if some product of nonzero difference operators makes it finitely
+supported (admissibility for every `latVal φ`). -/
+def Admissible (f : Lat → ℚ) : Prop := ∃ l : List Lat, (∀ v ∈ l, v ≠ 0) ∧ FinSupp (diffs l f)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/GenFun.lean}, line 128:}
+\begin{lean}
+/-- The lattice-sum valuation computed with a given list of difference operators. -/
+lemma latVal_eq {f : Lat → ℚ} (l : List Lat) (hl : ∀ v ∈ l, v ≠ 0) (hf : FinSupp (diffs l f)) :
+    (latVal φ hφ).val f = φ (toLP (diffs l f) hf) / (latVal φ hφ).den l := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 33:}
+\begin{lean}
+/-- The inclusion `ℤ² → ℚ²`. -/
+def toQ (x : Lat) : ℚ × ℚ := ((x.1 : ℚ), (x.2 : ℚ))
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Polygon.lean}, line 125:}
+\begin{lean}
+/-- The indicator function of a subset of `K²`, with values in `ℚ`. -/
+def chi (s : Set (K × K)) (x : K × K) : ℚ := if x ∈ s then 1 else 0
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 57:}
+\begin{lean}
+/-- A positive integer multiple of a rational vector, which lies in `ℤ²`. -/
+def intDir (e : ℚ × ℚ) : Lat := (e.1.num * e.2.den, e.2.num * e.1.den)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 143:}
+\begin{lean}
+/-- The determinant of two lattice vectors. -/
+def detZ (a b : Lat) : ℤ := a.1 * b.2 - a.2 * b.1
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 449:}
+\begin{lean}
+/-- The box as a `Finset`. -/
+def boxL (i : ZMod n) : Finset Lat := (P.boxSet_finite i).toFinset
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 466:}
+\begin{lean}
+/-- The lattice indicator of the primitive fundamental parallelogram at `vᵢ`. -/
+def indL (i : ZMod n) : Lat → ℚ := fun x => if x ∈ P.boxL i then 1 else 0
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 317:}
+\begin{lean}
+/-- Two difference operators along the edges `b`, `a` of a lattice cone
+`{det(x, b) ≥ s₁, det(a, x) ≥ s₂}` (with `det(a,b) > 0`) turn its indicator into the indicator of
+the half-open fundamental parallelogram at its apex. -/
+lemma diffs_quadrant {a b : Lat} (hD : 0 < detZ a b) {s₁ s₂ : ℚ} {f g : Lat → ℚ}
+    (hf : ∀ x, f x = if 0 ≤ (detZ x b : ℚ) - s₁ ∧ 0 ≤ (detZ a x : ℚ) - s₂ then 1 else 0)
+    (hg : ∀ x, g x = if (0 ≤ (detZ x b : ℚ) - s₁ ∧ (detZ x b : ℚ) - s₁ < detZ a b) ∧
+      (0 ≤ (detZ a x : ℚ) - s₂ ∧ (detZ a x : ℚ) - s₂ < detZ a b) then 1 else 0) :
+    diffs [b, a] f = g := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 481:}
+\begin{lean}
+lemma diffs_ind_cone_prim (i : ZMod n) :
+    diffs [P.vb i, P.va i] (ind (P.cone i)) = P.indL i := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 545:}
+\begin{lean}
+/-- The generating function of the tangent cone at `vᵢ`, with `a = uᵢ`, `b = -u_{i-1}` its
+primitive edge generators and `Πᵢ = vᵢ + [0,1) a + [0,1) b`:
+`S(Cᵢ) = (∑_{x ∈ Πᵢ ∩ ℤ²} z^x) / ((1 - z^b) (1 - z^a))`. -/
+theorem genFun_cone (i : ZMod n) :
+    genFun.val (ind (P.cone i)) =
+      algebraMap LP K (toLP (P.indL i) (P.finSupp_indL i)) /
+        algebraMap LP K ((1 - zz (P.vb i)) * (1 - zz (P.va i))) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/RealPolygon.lean}, line 24:}
+\begin{lean}
+/-- The standard pairing `⟨ξ, x⟩ = ξ₁ x₁ + ξ₂ x₂` on `ℝ²`. -/
+def dot (ξ x : ℝ × ℝ) : ℝ := ξ.1 * x.1 + ξ.2 * x.2
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/RealPolygon.lean}, line 63:}
+\begin{lean}
+/-- The half-open parallelogram `c + [0,1) u + [0,1) w`. -/
+def para (c u w : ℝ × ℝ) : Set (ℝ × ℝ) := (fun p => c + linPair u w p) '' (Set.Ico 0 1 ×ˢ Set.Ico
+    0 1)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/RealPolygon.lean}, line 156:}
+\begin{lean}
+/-- The fundamental parallelogram `vᵢ + [0,1)(-e_{i-1}) + [0,1) eᵢ` of the tangent cone,
+in terms of the edge functionals. -/
+def rbox (i : ZMod n) : Set (ℝ × ℝ) :=
+  {y | (0 ≤ P.L (i - 1) y ∧ P.L (i - 1) y < P.D i) ∧ (0 ≤ P.L i y ∧ P.L i y < P.D i)}
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/RealPolygon.lean}, line 149:}
+\begin{lean}
+/-- The determinant `D = det(e_{i-1}, eᵢ) > 0` at the vertex `vᵢ`. -/
+def D (i : ZMod n) : ℝ := det (P.e (i - 1)) (P.e i)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/RealPolygon.lean}, line 235:}
+\begin{lean}
+/-- The inclusion `ℚ² → ℝ²`. -/
+def castR (q : ℚ × ℚ) : ℝ × ℝ := ((q.1 : ℝ), (q.2 : ℝ))
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 28:}
+\begin{lean}
+/-- `ℤ² → ℝ²`. -/
+def cR (x : Lat) : ℝ × ℝ := castR (toQ x)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 28:}
+\begin{lean}
+/-- A point of `ℝ²` as a function `Fin 2 → ℝ`. -/
+def pt (η : ℝ × ℝ) : Fin 2 → ℝ := ![η.1, η.2]
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 94:}
+\begin{lean}
+/-- `f` times any continuous function is integrable. -/
+def MomInt (f : ℝ × ℝ → ℝ) : Prop := ∀ g : ℝ × ℝ → ℝ, Continuous g → Integrable (fun x => f x * g
+    x)
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 104:}
+\begin{lean}
+lemma ev_mom {f : ℝ × ℝ → ℝ} (hf : MomInt f) (η : ℝ × ℝ) :
+    ev (pt η) (mom f) = mk fun k => ∫ x, f x * (dot η x ^ k / k.factorial) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 194:}
+\begin{lean}
+lemma mom_diff {f : ℝ × ℝ → ℝ} (hf : MomInt f) (v : ℝ × ℝ) :
+    mom (diff v f) = (1 - E v) * mom f := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/FormalInt.lean}, line 375:}
+\begin{lean}
+/-- The formal valuation of the tangent cone at `vᵢ`:
+`I(Cᵢ) = det(e_{i-1}, eᵢ) E(vᵢ) / (t⟨ξ,eᵢ⟩ · t⟨ξ,-e_{i-1}⟩)`. -/
+theorem fInt_cone (i : ZMod n) :
+    fInt.val (indR (P.cone i)) =
+      algebraMap PS KK (PowerSeries.C (MvPolynomial.C (P.D i)) * E (P.v i)) /
+        algebraMap PS KK (tl (P.e i) * tl (-P.e (i - 1))) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Formal.lean}, line 256:}
+\begin{lean}
+/-- A homogeneous polynomial vanishing at a nonzero point of each coordinate axis is divisible
+by `ξ₀ ξ₁`. -/
+theorem eq_XY_mul_div {P : A} {k : ℕ} (hP : P.IsHomogeneous k) {c₀ c₁ : ℝ} (h₀ : c₀ ≠ 0)
+    (h₁ : c₁ ≠ 0) (e₀ : MvPolynomial.eval ![c₀, 0] P = 0)
+    (e₁ : MvPolynomial.eval ![0, c₁] P = 0) :
+    P = MvPolynomial.X 0 * MvPolynomial.X 1 * (MvPolynomial.divMonomial (P) s11) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 145:}
+\begin{lean}
+lemma graded_Psi_linL (i : ZMod n) : Graded (P.Psi cm (P.linL i) i) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 138:}
+\begin{lean}
+lemma map_Psi (i : ZMod n) (φ : A →ₐ[ℝ] A) (f f' : ℝ × ℝ → A) (h : ∀ m, φ (f m) = f' m) :
+    PowerSeries.map (φ : A →+* A) (P.Psi cm f i) = P.Psi cm f' i := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Mu.lean}, line 109:}
+\begin{lean}
+lemma iota_linL (i : ZMod n) (m : ℝ × ℝ) : P.iota i (P.linL i m) = linG m := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Brion.lean}, line 458:}
+\begin{lean}
+/-- The scaling `uᵢ = rᵢ eᵢ`. -/
+def rq (i : ZMod n) : ℚ := scal (P.e i) / Int.gcd (intDir (P.e i)).1 (intDir (P.e i)).2
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 217:}
+\begin{lean}
+lemma aR_eq (i : ZMod n) : P.aR i = (P.rq i : ℝ) • P.toReal.e i := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 220:}
+\begin{lean}
+lemma bR_eq (i : ZMod n) : P.bR i = -P.aR (i - 1) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/ExpEM.lean}, line 130:}
+\begin{lean}
+lemma epsVal_cone_prim (i : ZMod n) :
+    epsVal.val (ind (P.cone i)) = algebraMap PS KK (∑ x ∈ (P.finSupp_indL i).toFinset, E (cR x)) /
+      algebraMap PS KK ((1 - E (P.bR i)) * (1 - E (P.aR i))) := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 95:}
+\begin{lean}
+lemma diffs_coneF {a b : Lat} (hD : 0 < detZ a b) : diffs [b, a] (coneF a b) = boxF a b := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 153:}
+\begin{lean}
+/-- For primitive `c` and `det(a, c) > 0`, the lattice ray `ℕ c` is `{det(x,c) = 0, det(a,x) ≥
+    0}`. -/
+lemma mem_ray_iff {a c : Lat} (hc : Int.gcd c.1 c.2 = 1) (hac : 0 < detZ a c) (x : Lat) :
+    (∃ k : ℤ, 0 ≤ k ∧ x = k • c) ↔ detZ x c = 0 ∧ 0 ≤ detZ a x := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 33:}
+\begin{lean}
+/-- The three-term (Plücker) relation `det(a,x)det(c,b) = det(a,c)det(x,b) + det(a,b)det(c,x)`. -/
+lemma detZ_plucker (a b c x : Lat) :
+    detZ a x * detZ c b = detZ a c * detZ x b + detZ a b * detZ c x := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 121:}
+\begin{lean}
+lemma diff_rayF {c : Lat} (hc : c ≠ 0) : diff c (rayF c) = deltaF := …
+\end{lean}
+
+\noindent{\footnotesize\texttt{Brion2D/Pick.lean}, line 791:}
+\begin{lean}
+/-- The standard complement map (orthogonal complement for the Euclidean scalar product). -/
+def stdCM : ComplementMap := ComplementMap.ofScalarProduct
+  ⟨1, 0, 1, fun u hu => by
+    rcases u with ⟨x, y⟩
+    have : x ≠ 0 ∨ y ≠ 0 := by
+      by_contra h; push_neg at h; exact hu (by simp [h.1, h.2])
+    rcases this with h | h
+    · nlinarith [sq_pos_of_ne_zero h, sq_nonneg y]
+    · nlinarith [sq_pos_of_ne_zero h, sq_nonneg x]⟩
+\end{lean}
+
+
+\end{document}

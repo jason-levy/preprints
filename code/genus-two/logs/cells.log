@@ -1,0 +1,8 @@
+ORBIT subregular
+   P=B: non-identity cells WITHOUT uniform decay: none
+   P=Q1: non-identity cells WITHOUT uniform decay: [[[0, 1], [1, 0]], [[0, 1], [-1, 0]]]
+   P=Q2: non-identity cells WITHOUT uniform decay: [[[1, 0], [0, -1]], [[0, -1], [1, 0]]]
+ORBIT regular
+   P=B: non-identity cells WITHOUT uniform decay: none
+   P=Q1: non-identity cells WITHOUT uniform decay: [[[0, 1], [1, 0]], [[0, 1], [-1, 0]]]
+   P=Q2: non-identity cells WITHOUT uniform decay: [[[1, 0], [0, -1]], [[0, -1], [1, 0]]]

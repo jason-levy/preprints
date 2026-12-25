@@ -1,0 +1,3 @@
+e2_(3,2)(sigma,tau) = (2*2**sigma + 1)*(4**tau + 1)/(15*4**tau)
+  reductions: e2(sigma,0) = (2/15)(2^{sigma+1}+1): True ; e2(0,tau) = (1/5)(1+4^{-tau}): True
+E0 = A*(zeta1_0**2/10 + zeta1_0*log(2)/60 - log(2)**2/60) + A_Psi*(zeta1_0*log(2)/20 - zeta2_0/40 + log(2)**2/40) + B0*(-zeta1_0/20 + log(2)/60) + B_Psi*(-zeta1_0/20 - log(2)/40) + C0*(-zeta1_0/20 - log(2)/40) + C_Psi/40 + D/40 + P0*(gamma*log(2)/60 - gamma1/10 + log(2)**2/40) + P1*(gamma/10 + log(2)/60) + P2/10

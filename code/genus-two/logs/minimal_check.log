@@ -1,0 +1,22 @@
+eps=[-1, 1, 1] t=[-1.1, 0.2, 0.9] seed=0: quartic period=4.933769 (#real roots of quartic=0), phase formula=3.488701, ratio=1.414214
+eps=[-1, 1, 1] t=[-1.1, 0.2, 0.9] seed=3: quartic period=4.933769 (#real roots of quartic=0), phase formula=3.488701, ratio=1.414214
+eps=[-1, 1, 1] t=[-0.5, -0.3, 0.8] seed=0: quartic period=8.340235 (#real roots of quartic=0), phase formula=5.897437, ratio=1.414214
+eps=[-1, 1, 1] t=[-0.5, -0.3, 0.8] seed=3: quartic period=8.340235 (#real roots of quartic=0), phase formula=5.897437, ratio=1.414214
+eps=[-1, 1, 1] t=[-1.6, 0.7, 0.9] seed=0: quartic period=4.057100 (#real roots of quartic=0), phase formula=2.868803, ratio=1.414214
+eps=[-1, 1, 1] t=[-1.6, 0.7, 0.9] seed=3: quartic period=4.057100 (#real roots of quartic=0), phase formula=2.868803, ratio=1.414214
+eps=[1, -1, 1] t=[-1.1, 0.2, 0.9] seed=0: quartic period=10.612114 (#real roots of quartic=4), phase formula=7.503898, ratio=1.414214
+eps=[1, -1, 1] t=[-1.1, 0.2, 0.9] seed=3: quartic period=10.612114 (#real roots of quartic=4), phase formula=7.503898, ratio=1.414214
+eps=[1, -1, 1] t=[-0.5, -0.3, 0.8] seed=0: quartic period=14.083469 (#real roots of quartic=4), phase formula=9.958516, ratio=1.414214
+eps=[1, -1, 1] t=[-0.5, -0.3, 0.8] seed=3: quartic period=14.083469 (#real roots of quartic=4), phase formula=9.958516, ratio=1.414214
+eps=[1, -1, 1] t=[-1.6, 0.7, 0.9] seed=0: quartic period=10.846008 (#real roots of quartic=4), phase formula=7.669286, ratio=1.414214
+eps=[1, -1, 1] t=[-1.6, 0.7, 0.9] seed=3: quartic period=10.846008 (#real roots of quartic=4), phase formula=7.669286, ratio=1.414214
+eps=[1, 1, -1] t=[-1.1, 0.2, 0.9] seed=0: quartic period=5.678346 (#real roots of quartic=0), phase formula=4.015197, ratio=1.414214
+eps=[1, 1, -1] t=[-1.1, 0.2, 0.9] seed=3: quartic period=5.678346 (#real roots of quartic=0), phase formula=4.015197, ratio=1.414214
+eps=[1, 1, -1] t=[-0.5, -0.3, 0.8] seed=0: quartic period=5.743234 (#real roots of quartic=0), phase formula=4.061080, ratio=1.414214
+eps=[1, 1, -1] t=[-0.5, -0.3, 0.8] seed=3: quartic period=5.743234 (#real roots of quartic=0), phase formula=4.061080, ratio=1.414214
+eps=[1, 1, -1] t=[-1.6, 0.7, 0.9] seed=0: quartic period=6.788908 (#real roots of quartic=0), phase formula=4.800483, ratio=1.414214
+eps=[1, 1, -1] t=[-1.6, 0.7, 0.9] seed=3: quartic period=6.788908 (#real roots of quartic=0), phase formula=4.800483, ratio=1.414214
+complex pair (0.2, 0.9, -0.1) seed=0: quartic period=7.648620 (#real roots=2), phase formula=5.408391, ratio=1.414214
+complex pair (0.2, 0.9, -0.1) seed=3: quartic period=7.648620 (#real roots=2), phase formula=5.408391, ratio=1.414214
+complex pair (-0.3, 1.2, 0.4) seed=0: quartic period=6.798948 (#real roots=2), phase formula=4.807582, ratio=1.414214
+complex pair (-0.3, 1.2, 0.4) seed=3: quartic period=6.798948 (#real roots=2), phase formula=4.807582, ratio=1.414214

@@ -1,0 +1,6 @@
+identity G_+ * rho_{+-} / w = -1
+r5 [1, -1, 1, -1, 1]: intrinsic E = -0.3478460   frame-based E = -0.3478460
+r5 [1, 1, -1, 1, -1]: intrinsic E = -0.0570527   frame-based E = -0.0570527
+r3 -++     intrinsic: D2=0.06034 E=-0.08928 D2(-eps)=0.04025  |  direct: D2=0.06022 E=-0.08919 Pneg/pi=0.04005
+r3 +-+ alt intrinsic: D2=0.12604 E=-0.20322 D2(-eps)=0.04225  |  direct: D2=0.12603 E=-0.20324 Pneg/pi=0.04209
+r1 + alt   intrinsic: D2=0.14238 E=-0.19371 D2(-eps)=0.05161  |  direct: D2=0.14283 E=-0.19588 Pneg/pi=0.05179

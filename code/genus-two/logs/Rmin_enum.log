@@ -1,0 +1,2 @@
+histogram of m(w): {-2: 3072, 0: 768}  total 3840
+R_min = E[2^(3m/2)] = 0.300000   (cell argument: 3/10 = 0.3)

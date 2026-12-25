@@ -1,0 +1,1773 @@
+% Compile with: xelatex Brion2D-guided-tour.tex   (twice, for the table of contents)
+\documentclass[9pt]{extarticle}
+\usepackage[letterpaper,margin=0.6in]{geometry}
+\usepackage{fontspec}
+\setmainfont{DejaVu Serif}
+\setmonofont{DejaVu Sans Mono}[Scale=0.9]
+\newfontfamily\fallbackfont{FreeMono}[Scale=0.9]
+\usepackage{newunicodechar}
+\newunicodechar{ℓ}{{\fallbackfont ℓ}}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{fvextra}
+\usepackage{longtable,booktabs,array,calc}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tocloft}
+\setlength{\cftbeforepartskip}{5pt}\setlength{\cftbeforesecskip}{1pt}
+\renewcommand{\cftpartfont}{\bfseries}\renewcommand{\cftsecfont}{\normalfont\small}
+\renewcommand{\cftsecpagefont}{\small}\renewcommand{\cftpartpagefont}{\bfseries}
+\setlength{\cftsecindent}{1em}\setlength{\cftpartindent}{0pt}
+\renewcommand{\cftdot}{.}\renewcommand{\cftdotsep}{1.5}
+\renewcommand{\cfttoctitlefont}{\large\bfseries}
+
+% ---- inline Lean code: argument is already LaTeX-escaped
+\newcommand{\lc}[1]{\texttt{#1}}
+
+% ---- code blocks (the `verbatim' environment produced by the conversion)
+\fvset{fontsize=\fontsize{8}{9.3}\selectfont,breaklines=true,breakanywhere=true,
+       frame=leftline,rulecolor=\color{gray!60},framesep=3pt}
+\RecustomVerbatimEnvironment{verbatim}{Verbatim}{}
+
+% ---- layout
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.35em}
+\setlist{nosep,leftmargin=1.4em}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\setcounter{secnumdepth}{-2}          % headings carry their own numbers
+\setcounter{tocdepth}{1}
+\sloppy\emergencystretch=2em
+\usepackage{etoolbox}
+\AtBeginEnvironment{longtable}{\footnotesize}
+\titleformat{\part}[block]{\Large\bfseries}{}{0pt}{}
+\titlespacing*{\part}{0pt}{1.4ex}{0.6ex}
+\titleformat{\section}{\large\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{1.0ex}{0.4ex}
+\titleformat{\subsection}{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{\subsection}{0pt}{0.8ex}{0.3ex}
+\titleformat{\paragraph}[runin]{\bfseries}{}{0pt}{}
+
+\begin{document}
+{\centering\LARGE\bfseries A guided tour of Lean through the Brion2D project\par}\vspace{0.8em}
+\tableofcontents
+\bigskip
+
+This is a reading guide to the Brion2D formalization (Brion\textquotesingle s theorem, local Euler--Maclaurin, Pick\textquotesingle s theorem) written for someone who knows the Natural Number Game and little else; it explains the Lean language and library features as they appear, with real excerpts and comments, and is meant to take a few hours of careful reading.
+
+\section{0. What the project proves, and how to use this guide}\label{what-the-project-proves-and-how-to-use-this-guide}
+
+The project proves three main theorems about convex polygons in the plane, plus an explicit formula, and the proof is one chain of eight steps, each living in one or two files, followed by a short ninth step. If you keep the chain in mind, every file has an obvious job.
+
+\textbf{The theorems.}
+
+\begin{itemize}
+\tightlist
+\item
+  \emph{Brion\textquotesingle s theorem} (\lc{Polygon.brion}): for a convex polygon P with rational vertices, the generating function of its lattice points, a rational function in z₁, z₂, equals the sum of the generating functions of its tangent cones at the vertices. Individually each cone has infinitely many lattice points, so these are rational functions, not polynomials.
+\item
+  \emph{Local Euler--Maclaurin} (\lc{Polygon.local\_EM}): for any real polynomial h, the sum of h over lattice points of P equals the integral of h over P, plus correction terms along edges and at vertices, built from differential operators with power-series symbols called μ.
+\item
+  \emph{Pick\textquotesingle s theorem} (\lc{Polygon.pick}): for a lattice polygon, the lattice-point count is Area + B/2 + 1, where B is the number of boundary lattice points (equivalently, the total lattice length of the edges), deduced by feeding h = 1 into the previous formula.
+\item
+  The unimodular vertex formula (\lc{Polygon.muV\_unimodular}, \lc{Polygon.constCoeff\_muV\_ofScalarProduct}): at a vertex whose two edge directions form a basis of ℤ², the vertex function μ is given by the closed formula of Berline and Vergne, and its constant term by an explicit expression in the fractional parts of the vertex coordinates.
+\end{itemize}
+
+\textbf{The chain of proof.}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \lc{Polygon.lean}: define convex polygons and prove the Brianchon--Gram identity χ(P) = Σχ(Cᵢ) − Σχ(Hᵢ) + 1 for indicator functions (Cᵢ are tangent cones, Hᵢ supporting half-planes).
+\item
+  \lc{DiffVal.lean}: an abstract framework for "valuations" defined using difference operators. The abstract Brion theorem falls out because half-planes are invariant under a translation and so have valuation 0.
+\item
+  \lc{GenFun.lean}, \lc{Brion.lean}: instantiate the framework with lattice sums in ℚ(z₁,z₂) to get Brion\textquotesingle s theorem, plus an explicit form using fundamental parallelograms.
+\item
+  \lc{Formal.lean}, \lc{Mu.lean}: power-series machinery, and the proof that the vertex function μ is a genuine power series (the residue argument).
+\item
+  \lc{RealPolygon.lean}, \lc{FormalInt.lean}: instantiate the same framework a second time with integrals, giving a formal "integral Brion".
+\item
+  \lc{ExpEM.lean}: instantiate a third time (zᵐ ↦ e\^{}\{t⟨ξ,m⟩\}), and combine to get the exponential form of Euler--Maclaurin.
+\item
+  \lc{EM.lean}: extract coefficients of tᵈ to get the formula for polynomials.
+\item
+  \lc{Pick.lean}, \lc{Boundary.lean}: show Σᵥ μᵥ = 1 for lattice polygons and conclude Pick.
+\item
+  \lc{Unimodular.lean}: at a vertex whose edge directions form a basis of ℤ², compute μ explicitly (the formula of Berline and Vergne).
+\end{enumerate}
+
+The lean-specific design idea worth seeing early: step 2 is stated \emph{once}, abstractly, and then reused three times. Much of Lean practice is about finding the right abstraction so that a proof is written only once.
+
+\textbf{How to read this guide.} Part I (about an hour) covers the Lean language and library features that the Natural Number Game does not, so that the code in Part II is readable. Part II (two to three hours) walks through the files in the order of the chain above, with excerpts. Part III recaps recurring idioms, and an appendix is a glossary of the library objects (\lc{Finset}, \lc{ZMod}, \lc{PowerSeries}, \ldots). Things are explained where first used; use the glossary to look things up again.
+
+Conventions for the code blocks:
+
+\begin{itemize}
+\tightlist
+\item
+  Code is copied verbatim from the project, sometimes shortened with \lc{…}. Lines starting \lc{-\/- >>} are annotations added for this guide and are not in the source; the original comments are left as they are.
+\item
+  When this guide describes what a goal looks like at some step, it paraphrases what Lean displays, sometimes in simplified notation. The best way to use the guide is therefore with the project open in VS Code (with the Lean 4 extension), putting the cursor after any tactic line to see the goals: that live display is the real debugger of Lean proofs.
+\end{itemize}
+
+\part{Part I. Lean beyond the Natural Number Game}\label{part-i.-lean-beyond-the-natural-number-game}
+
+\section{1. Terms, types, propositions, and the kinds of declaration}\label{terms-types-propositions-and-the-kinds-of-declaration}
+
+In the Natural Number Game everything is about one type, ℕ, and about proving equalities. Real projects use the underlying idea much more fully: \textbf{everything in Lean is a term, and every term has a type.} Numbers (\lc{3 : ℕ}), pairs (\lc{(1/3, 1/5) : ℚ × ℚ}), functions (\lc{fun x => x + 1 : ℕ → ℕ}), and even propositions and proofs are all terms. In this project a polygon\textquotesingle s list of vertices is just a function \lc{v : ZMod n → K × K}, from the integers mod n (so indices wrap around cyclically) to points of the plane.
+
+\textbf{Propositions are types, and proofs are their terms.} The statement \lc{0 < x} has type \lc{Prop}; a proof of it is a term of type \lc{0 < x}. This is why a theorem can be written as a function: a proof of \lc{A → B} is a function that turns proofs of A into proofs of B, which is what \lc{intro} and \lc{exact} secretly do. Two consequences you will see repeatedly:
+
+\begin{itemize}
+\tightlist
+\item
+  \emph{Proof irrelevance}: any two proofs of the same proposition are considered equal. So one can freely put proofs inside data structures (a polygon \emph{includes} a proof that it is convex) without worrying about which proof was used.
+\item
+  \emph{Dependent types}: a type can depend on a value. \lc{Polygon K n} depends on the natural number \lc{n}, and a hypothesis like \lc{j ≠ i → j ≠ i + 1 → 0 < det …} mentions the specific \lc{i} and \lc{j} that were quantified before it.
+\end{itemize}
+
+\subsection{The declaration keywords}\label{the-declaration-keywords}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Keyword
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Meaning
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Example in the project
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\lc{def} & Define a function or object (opaque to \lc{simp} and instance search unless unfolded). & \lc{def det (a b : R × R) : R := a.1 * b.2 - a.2 * b.1} \\
+\lc{abbrev} & A definition that Lean unfolds eagerly, so the new name behaves as a synonym. & \lc{abbrev Lat := ℤ × ℤ} \\
+\lc{theorem} / \lc{lemma} & A proof. \lc{lemma} is Mathlib\textquotesingle s synonym for \lc{theorem}. & \lc{lemma det\_swap (a b : R × R) : det b a = -det a b} \\
+\lc{structure} & A record type with named fields (data and/or proofs). & \lc{structure Polygon …}, \lc{structure DiffVal …} \\
+\lc{instance} & Teach Lean that a type has some structure, for automatic lookup. & \lc{instance : (volume : Measure (ℝ × ℝ)).IsAddRightInvariant} \\
+\lc{macro} & Define your own tactic as shorthand. & \lc{macro "det\_simp" : tactic => …} \\
+\lc{@{[}simp{]}} & An attribute: use this lemma automatically in \lc{simp}. & \lc{@{[}simp{]} lemma det\_self …} \\
+\end{longtable}
+
+The choice between \lc{def} and \lc{abbrev} matters. After \lc{abbrev Lat := ℤ × ℤ}, Lean\textquotesingle s instance search sees through \lc{Lat} and finds addition, negation, and \lc{•} on pairs of integers automatically; with a plain \lc{def}, you would have to unfold it by hand every time. The next line of the project does the same for Laurent polynomials, \lc{abbrev LP := AddMonoidAlgebra ℚ Lat}, and again for the field of rational functions, \lc{abbrev K := FractionRing LP}. These are names for library objects explained in the appendix.
+
+\subsection{Binders, and how to read a statement}\label{binders-and-how-to-read-a-statement}
+
+Here is a real lemma statement:
+
+\begin{verbatim}
+lemma toLP_diff (v : Lat) {f : Lat → ℚ} (hf : FinSupp f) (h : FinSupp (diff v f)) :
+    toLP (diff v f) h = (1 - zz v) * toLP f hf
+\end{verbatim}
+
+Parentheses \lc{(v : Lat)} are explicit arguments, which you supply when applying the lemma. Curly braces \lc{\{f : …\}} are implicit: Lean works them out from the other arguments (here, from \lc{hf}). Square brackets (next section) are instance arguments, filled in by typeclass search. Names like \lc{hf} are just names for hypotheses; \lc{h} and \lc{hf} are conventional. Note that \lc{toLP f hf} takes a \emph{proof} as an argument: \lc{toLP} is only defined for functions with finite support, so the finiteness proof is part of its input.
+
+\subsection{Definitional equality}\label{definitional-equality}
+
+Two terms are \emph{definitionally equal} if Lean can make them identical by unfolding definitions and computing, and then \lc{rfl} proves the equality. You will see \lc{:= rfl} as a whole proof, for example:
+
+\begin{verbatim}
+@[simp] lemma coeff_toLP (f : Lat → ℚ) (hf : FinSupp f) (x : Lat) :
+    (toLP f hf).coeff x = f x := rfl
+\end{verbatim}
+
+This says that reading off the coefficient of x in the Laurent polynomial built from f gives f x, true by unfolding the definition of \lc{toLP}. Related tactics \lc{change} and \lc{show} replace the goal or a hypothesis with a definitionally equal one, which is how the project moves between two notations for the same thing: for example, \lc{change 0 ≤ det (P.e 0) (toQ x - P.v 0) at h2} turns a hypothesis \lc{0 ≤ P.L 0 (toQ x)} into its unfolded determinant form, so that \lc{linarith} can see the arithmetic.
+
+\subsection{Term mode and tactic mode}\label{term-mode-and-tactic-mode}
+
+A proof can be a term or a tactic script. The NNG used \lc{by}-blocks only; real Lean code mixes them freely. The smallest examples in the project are terms:
+
+\begin{verbatim}
+theorem brion : genFun.val (ind P.carrier) = ∑ i, genFun.val (ind (P.cone i)) :=
+  P.brion_val _ _
+\end{verbatim}
+
+The whole proof is a function application: \lc{brion\_val} is a more general theorem and \lc{\_ \_} tells Lean to infer its two remaining arguments by unification with the goal. Anonymous constructor notation \lc{⟨a, b⟩} builds a pair, a structure, or an existence proof (\lc{∃ x, p x} is built by \lc{⟨x, proof⟩}), just like \lc{use} followed by closing the goal. \lc{fun x => …} is a lambda, the term-mode analogue of \lc{intro x}.
+
+\section{2. Typeclasses, generality, namespaces and dot notation}\label{typeclasses-generality-namespaces-and-dot-notation}
+
+Polygon.lean begins with this line:
+
+\begin{verbatim}
+variable {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRing K]
+\end{verbatim}
+
+This single line is what lets the same convexity theory serve both ℚ (for lattice points) and ℝ (for integrals). It reads: "let K be any type, which is a field, with a linear order, compatible with the ring operations in the strict sense (a \textless{} b implies a + c \textless{} b + c, and positive times positive is positive)." The square-bracket assumptions are \textbf{typeclass assumptions}. A typeclass is a structure that a type can be declared to have, and Lean maintains a database of such declarations. When a lemma needs \lc{Field K}, Lean looks it up automatically: for K = ℚ it finds the field structure on ℚ without being told. That is why the project can state \lc{Polygon.indicator\_identity} once for any ordered field, and then apply it to a \lc{Polygon ℚ n} in one file and a \lc{Polygon ℝ n} in another.
+
+\lc{Type*} means "a type in any universe". You can read it as just "a type"; universes are a technical device that avoid paradoxes like "the set of all sets" and rarely matter in practice.
+
+\subsection{Why ordered-field axioms are enough}\label{why-ordered-field-axioms-are-enough}
+
+The proofs in Polygon.lean use only the algebra of a field and the order. A typical step is \lc{nlinarith}, which proves polynomial inequalities, and it works in any \lc{LinearOrder} field with \lc{IsStrictOrderedRing}. This is a good example of the Mathlib philosophy: state a result under the weakest hypotheses that make the proof work. (Older Mathlib wrote \lc{{[}LinearOrderedField K{]}}; recent Mathlib splits it into the three separate classes seen here, which is why you see \lc{IsStrictOrderedRing}.)
+
+\subsection{The algebraic hierarchy and bundled maps}\label{the-algebraic-hierarchy-and-bundled-maps}
+
+Mathlib has a tower of classes: \lc{Semiring}, \lc{CommRing}, \lc{Field}, \lc{AddCommGroup}, \lc{Module}, and so on, each extending the previous. If you prove \lc{{[}CommRing R{]}}, then every lemma about \lc{Ring} and \lc{Semiring} applies automatically. The project uses \lc{AddCommGroup G} for the group of translations in \lc{DiffVal.lean}, \lc{CommRing R} and \lc{Field F} for coefficient rings.
+
+Structure-preserving maps are also bundled as types. \lc{φ : LP →+* F} is a ring homomorphism from \lc{LP} to \lc{F}: a function together with proofs that it preserves 0, 1, + and ×. Because it is a bundled object, generic lemmas like \lc{map\_add}, \lc{map\_mul}, \lc{map\_sub}, \lc{map\_one}, \lc{map\_sum} apply to it uniformly (you see them in the \lc{rw {[}…, map\_add{]}} lines everywhere). Other arrows used here: \lc{→ₐ{[}ℚ{]}} (algebra homomorphism, i.e. ring hom that is linear over ℚ), \lc{→ₗ{[}ℝ{]}} (linear map), \lc{→L{[}ℝ{]}} (continuous linear map), \lc{→*} (monoid homomorphism, as in \lc{expHom : Multiplicative Lat →* PS}).
+
+\subsection{\texorpdfstring{Namespaces, \lc{variable}, \lc{open}, and dot notation}{Namespaces, variable, open, and dot notation}}\label{namespaces-variable-open-and-dot-notation}
+
+The file structure is as follows:
+
+\begin{verbatim}
+namespace Brion2D
+  …
+  structure Polygon (K : Type*) … where …
+  namespace Polygon
+    variable {n : ℕ} [NeZero n] (P : Polygon K n)
+    def e (i : ZMod n) : K × K := P.v (i + 1) - P.v i
+    …
+  end Polygon
+end Brion2D
+\end{verbatim}
+
+Inside \lc{namespace Polygon}, \lc{def e} creates the name \lc{Brion2D.Polygon.e}. A \lc{variable (P : Polygon K n)} line makes \lc{P} an explicit extra argument (round brackets) of every following declaration that mentions it, so \lc{def e (i : ZMod n)} really has type \lc{Polygon K n → ZMod n → K × K}. And because \lc{e} lives in the namespace \lc{Polygon}, if \lc{P : Polygon K n} then \lc{P.e i} is shorthand for \lc{Polygon.e P i}. This \textbf{dot notation} is pervasive: \lc{P.carrier}, \lc{P.cone i}, \lc{P.det\_e\_pos i}, \lc{h.1} (first component of a conjunction or pair), \lc{hf.diff v} (the lemma \lc{FinSupp.diff} applied to \lc{hf}). It makes code read like \lc{object.method}.
+
+\lc{open Finset} makes names in the \lc{Finset} namespace available without prefix, so \lc{sum\_pos} means \lc{Finset.sum\_pos}. This explains why one sees \lc{sum\_comm}, \lc{mem\_univ}, \lc{sum\_congr} without prefixes. \lc{open Classical in} before a single definition temporarily allows classical (non-computable) decision procedures (section 4).
+
+Two small things you will bump into: \lc{variable} arguments only get included if the statement or proof mentions them, and \lc{omit {[}NeZero n{]} in} (seen in \lc{zmod\_natCast\_ne\_zero}) removes an unneeded instance from one lemma; \lc{set\_option linter.unusedSectionVars false} silences a related warning. \lc{section … end} blocks scope \lc{variable}s without creating names.
+
+\section{3. Structures that bundle data with proofs}\label{structures-that-bundle-data-with-proofs}
+
+A \lc{structure} is a record type, and it is the main way mathematical definitions are made in Lean. Here is the central definition of the project, a convex polygon:
+
+\begin{verbatim}
+/-- A strictly convex polygon with `n ≥ 3` vertices listed counterclockwise. -/
+structure Polygon (K : Type*) [Field K] [LinearOrder K] [IsStrictOrderedRing K]
+    (n : ℕ) [NeZero n] where
+  /-- The vertices. -/
+  v : ZMod n → K × K
+  three_le : 3 ≤ n
+  /-- Every other vertex lies strictly to the left of each directed edge. -/
+  convex : ∀ i j : ZMod n, j ≠ i → j ≠ i + 1 → 0 < det (v (i + 1) - v i) (v j - v i)
+\end{verbatim}
+
+A \lc{Polygon K n} is \emph{a triple}: a function \lc{v} (the data), and two proofs, \lc{three\_le} and \lc{convex}. To build one, you supply all three fields (see \lc{Example.lean} below). Given \lc{P : Polygon K n}, you write \lc{P.v}, \lc{P.convex}; the proofs are used as lemmas: \lc{P.convex j m hm hm1 : 0 < det …}.
+
+How does this encode "convex polygon"? Vertices \lc{v i} indexed by \lc{ZMod n} (integers mod n, so \lc{i + 1} wraps around from the last vertex to the first, and \lc{i - 1} is the previous one). The condition says: for every edge from \lc{v i} to \lc{v (i+1)}, every vertex \lc{v j} other than those two lies strictly to the left, which means the determinant \lc{det (v(i+1) - v i) (v j - v i)} is positive. Everything else (that the polygon\textquotesingle s vertices are in counterclockwise order, the edges turn left, the area is positive) is \emph{proved} from this single condition, in lemmas such as \lc{det\_e\_pos} and \lc{area2\_pos}. The cyclic indexing by \lc{ZMod n} is a clever choice: it avoids the endless case distinctions that \lc{Fin n} would require for "next vertex" and "previous vertex".
+
+\lc{ZMod n} and \lc{Fin n} both have exactly n elements, but \lc{ZMod n} is a ring (you can add and subtract, with wraparound), while \lc{Fin n} mostly is not. The instance \lc{{[}NeZero n{]}} says n ≠ 0; it is needed for \lc{ZMod n} to have finitely many elements, so that \lc{∑ i : ZMod n, …} makes sense.
+
+\subsection{\texorpdfstring{Structures with more interesting fields: \lc{DiffVal}}{Structures with more interesting fields: DiffVal}}\label{structures-with-more-interesting-fields-diffval}
+
+The central abstraction of the project is also a structure, with data fields (functions) and proof fields (axioms) mixed:
+
+\begin{verbatim}
+structure DiffVal (G R F : Type*) [AddCommGroup G] [CommRing R] [Field F] where
+  good : (G → R) → Prop
+  -- >> a *predicate* on functions is itself data: which functions are "good"
+  T : (G → R) → F
+  ε : G → F
+  ok : G → Prop
+  good_zero : good 0
+  good_add : ∀ {f g}, good f → good g → good (f + g)
+  …
+  T_diff : ∀ {f} (v : G), good f → T (diff v f) = (1 - ε v) * T f
+  ok_den : ∀ {v}, ok v → 1 - ε v ≠ 0
+\end{verbatim}
+
+(See the excerpt in full in Tour 3.) A structure value is something like a model of a theory: a \lc{DiffVal} is a choice of good-function class, a functional, etc., \emph{together with a proof} that the axioms hold. Notice that a field like \lc{good} is a \emph{function returning a proposition}; Lean allows predicates to be data.
+
+Values of a structure are built with \lc{where} syntax, naming each field:
+
+\begin{verbatim}
+def latVal {F : Type*} [Field F] (φ : LP →+* F) (hφ : ∀ v : Lat, v ≠ 0 → φ (1 - zz v) ≠ 0) :
+    DiffVal Lat ℚ F where
+  good := FinSupp
+  T f := if h : FinSupp f then φ (toLP f h) else 0
+  ε v := φ (zz v)
+  ok v := v ≠ 0
+  good_zero := finSupp_zero
+  good_add := FinSupp.add
+  …
+  T_diff v hf := by rw [dif_pos (hf.diff v), dif_pos hf, toLP_diff v hf, map_mul, map_sub, map_one]
+\end{verbatim}
+
+The fields that are proofs can be given by term (\lc{good\_zero := finSupp\_zero}) or tactic (\lc{T\_diff v hf := by …}). Fields can take arguments: \lc{T f := …} is shorthand for \lc{T := fun f => …}.
+
+Another use of structures: \lc{ComplementMap} and \lc{ScalarProduct} in \lc{Complement.lean} (Tour 12) are structures whose fields are mostly conditions.
+
+\section{4. Total functions, junk values, and classical choice}\label{total-functions-junk-values-and-classical-choice}
+
+Lean functions must be \emph{total}: defined on every input. Mathematics is full of partial operations (division, choosing a witness, limits that may not exist), and Lean\textquotesingle s answer is to define them everywhere, with an arbitrary "junk" value where the mathematics says "undefined", and to put the side conditions into the \emph{theorems}. You already know the simplest example: natural-number subtraction truncates (\lc{3 - 5 = 0}), which is why \lc{omega} and \lc{Nat.sub\_add\_cancel} come with hypotheses. In a field, \lc{x / 0 = 0}, so lemmas such as \lc{div\_eq\_div\_iff} need \lc{hb : b ≠ 0} and \lc{hd : d ≠ 0} as hypotheses, and \lc{field\_simp} needs to know denominators are nonzero.
+
+The project uses this pattern for its main definition. The valuation \lc{DiffVal.val} is meant to be defined on \emph{admissible} functions only, but it is defined on all functions, returning 0 if the function is not admissible:
+
+\begin{verbatim}
+open Classical in
+/-- The valuation of an admissible function (`0` otherwise). -/
+def val (f : G → R) : F :=
+  if h : V.Adm f then V.T (diffs h.choose f) / V.den h.choose else 0
+\end{verbatim}
+
+Several Lean ideas are in these three lines.
+
+\begin{itemize}
+\tightlist
+\item
+  \lc{V.Adm f} is \lc{∃ l : List G, (∀ v ∈ l, V.ok v) ∧ V.good (diffs l f)}: "there exists a list of allowed directions such that applying the corresponding difference operators makes f good".
+\item
+  \lc{if h : P then a else b} is the \emph{dependent} if: inside the first branch, \lc{h : P} is available as a proof (here, so that \lc{h.choose} is meaningful).
+\item
+  \lc{h.choose} is \lc{Classical.choose h}: given a proof of an existential statement, it returns \emph{some} witness. It is a genuine function but a non-constructive one: no one can compute which witness it gives. Its companion \lc{h.choose\_spec} is the proof that the chosen witness has the property. Whenever the project needs a \emph{function} where the mathematics only gives "there exists", this is the tool: for example \lc{def muV (i) : PS := Classical.choose (P.mu\_vertex\_analytic cm i)} turns the existence theorem "the vertex function μ is a power series" into an actual object \lc{muV}.
+\item
+  \lc{open Classical in} supplies the instance \lc{Decidable (V.Adm f)}, which \lc{if} needs in order to decide which branch to take. Classically every proposition is decidable (excluded middle), though not computably.
+\end{itemize}
+
+The point is then to \emph{prove that the choice does not matter}. The next theorem says that if you pick \emph{any} admissible list \lc{l}, you get the same value as the arbitrary one the definition used:
+
+\begin{verbatim}
+theorem val_eq (l : List G) (hl : ∀ v ∈ l, V.ok v) (hf : V.good (diffs l f)) :
+    V.val f = V.T (diffs l f) / V.den l := by
+  have h : V.Adm f := ⟨l, hl, hf⟩
+  rw [val, dif_pos h]
+  obtain ⟨hl', hf'⟩ := h.choose_spec
+  rw [div_eq_div_iff (V.den_ne_zero hl') (V.den_ne_zero hl)]
+  …
+\end{verbatim}
+
+After \lc{val\_eq}, nobody ever needs to look inside \lc{val} again: you use \lc{val\_eq} with a convenient list. The same pattern appears for \lc{muV} (\lc{muV\_unique} in \lc{EM.lean} shows it is the unique series satisfying an equation). Reading this way is key: \emph{a junk-value definition plus a "does not depend on the choice" theorem is a total, usable version of a partial function}. \lc{dif\_pos h} rewrites \lc{dite} (the dependent if) when the condition is known true.
+
+\subsection{\texorpdfstring{\lc{noncomputable}, and \lc{decide}}{noncomputable, and decide}}\label{noncomputable-and-decide}
+
+Every file except \lc{Example.lean} and the import collectors has \lc{noncomputable section}. Lean is also a programming language, and a \lc{def} normally must be compilable to code. Anything using \lc{Classical.choose}, real numbers, or other non-constructive objects cannot be, and \lc{noncomputable} tells Lean not to try; it has no effect on proofs. Conversely, a \emph{decidable} proposition is one with an algorithm that settles it. The tactic \lc{decide} runs it. \lc{Example.lean} uses \lc{decide +kernel} to check a concrete determinant inequality for a triangle with rational vertices: Lean evaluates the arithmetic in its trusted kernel and accepts the result.
+
+Finally, throughout the project one freely uses \lc{by\_cases h : P} and \lc{by\_contra}, which require classical logic. This is normal Mathlib practice: you may assume the law of excluded middle everywhere.
+
+\section{5. Sets, finsets, big sums and coercions}\label{sets-finsets-big-sums-and-coercions}
+
+This project is about \emph{finite sums over lattice points}, so these objects matter more than anything else in the library.
+
+\textbf{\lc{Set X}.} A set is just a predicate: \lc{Set X} is \lc{X → Prop}, and \lc{\{x | p x\}} is notation for the predicate \lc{p}. Membership \lc{x ∈ \{x | p x\}} is \emph{definitionally} \lc{p x}, which is why proofs can be like \lc{show x ∈ P.halfPlane j from hj} where \lc{hj : 0 ≤ P.L j x}; the project defines \lc{halfPlane i := \{x | 0 ≤ P.L i x\}}. Sets are infinite objects with no counting; a set is not a finset. The predicate \lc{Set.Finite s} states that s is finite, and \lc{Function.support f} is the set \lc{\{x | f x ≠ 0\}}. In the project, \lc{FinSupp f} is an abbreviation for \lc{(Function.support f).Finite}.
+
+\textbf{\lc{Finset α}.} A finite set as data: a collection of elements of α with a proof that they are distinct, so one can sum over it. \lc{Finset.univ} is the finset of all elements of a finite type (\lc{ZMod n}, \lc{Fin 2}). A finite \emph{set} becomes a finset using \lc{Set.Finite.toFinset}; the project does this to define \lc{boxL i}, the finset of lattice points in a parallelogram, from a proof \lc{boxSet\_finite} that the set is finite. The lemma \lc{Set.Finite.mem\_toFinset} converts membership back.
+
+\textbf{Big operators.} \lc{∑ i, f i} is \lc{Finset.sum Finset.univ f}; \lc{∑ x ∈ s, f x} sums over a finset s; \lc{Finset.range D} is \lc{\{0, 1, …, D-1\}}, \lc{Finset.antidiagonal k} is the set of pairs \lc{(i, j)} with \lc{i + j = k} (used for coefficients of power-series products). The lemmas used constantly:
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5000}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 2\tabcolsep) * \real{0.5000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Lemma
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Meaning
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\lc{sum\_add\_distrib}, \lc{sum\_sub\_distrib}, \lc{sum\_neg\_distrib} & Σ(f+g) = Σf + Σg, etc. \\
+\lc{sum\_congr rfl (fun i \_ => …)} & Show two sums equal by proving the summands equal for each \lc{i}. \\
+\lc{sum\_eq\_single a h₁ h₂} & A sum in which all terms but the a-th vanish equals the a-th term. \\
+\lc{sum\_pos}, \lc{single\_le\_sum} & A sum of positive terms is positive; one term of a sum of nonnegatives is at most the whole sum. \\
+\lc{sum\_comm}, \lc{mul\_sum}, \lc{sum\_mul} & Swap sums; pull constants out. \\
+\lc{sum\_nbij'} & Equality of two sums via a bijection (used in \lc{box\_sum}). \\
+\end{longtable}
+
+A reindexing lemma that the project uses over and over for cyclic sums is its own tiny statement:
+
+\begin{verbatim}
+lemma sum_shift {M : Type*} [AddCommMonoid M] (f : ZMod n → M) :
+    ∑ i, f (i + 1) = ∑ i, f i :=
+  Equiv.sum_comp (Equiv.addRight (1 : ZMod n)) f
+\end{verbatim}
+
+\lc{Equiv.addRight 1} is the bijection \lc{i ↦ i + 1} of \lc{ZMod n} (an \lc{Equiv} is a bijection bundled with its inverse), and \lc{Equiv.sum\_comp e f} says that summing \lc{f ∘ e} over everything equals summing \lc{f}. Cyclic polygons need this everywhere: the sum of edge terms \lc{∑ f(i+1)} equals the sum \lc{∑ f(i)}, which makes telescoping sums such as \lc{∑ (v(i+1) - v i)} vanish.
+
+\textbf{Casts.} The types ℕ, ℤ, ℚ, ℝ are different types; moving between them is done by \emph{coercion functions}, written \lc{↑x} or just \lc{(x : ℚ)} when x is an integer. They are invisible in print but present in the term. This is where many small technical steps come from: for \lc{k : ℕ}, \lc{((k : ℤ) : ℚ)} and \lc{(k : ℚ)} are different terms, and the lemmas \lc{Nat.cast\_add}, \lc{Int.cast\_mul} etc. push casts through operations. The tactics \lc{push\_cast} (move casts inward), \lc{norm\_cast}, and \lc{exact\_mod\_cast h} ("h is true up to casts") do this automatically; you will see them whenever a statement about integers has to be used over ℚ: \lc{exact\_mod\_cast hD.ne'}. Also: \lc{Int.ceil s} (⌈s⌉, least integer ≥ s), \lc{Int.toNat} (negative to 0), \lc{Int.gcd a b : ℕ}.
+
+\textbf{Pairs and vectors.} The plane is \lc{K × K}. Components are \lc{p.1}, \lc{p.2}; sums, differences and scalar multiplication are componentwise, with simp lemmas \lc{Prod.fst\_add}, \lc{Prod.smul\_fst}, \ldots{} and \lc{Prod.ext} proves two pairs equal by their components. \lc{t • x} is scalar multiplication. Points of ℝ² viewed as arguments of polynomials use \lc{Fin 2 → ℝ} (a function from \lc{\{0,1\}} to ℝ, written \lc{!{[}a, b{]}}), and exponents of monomials use \lc{Fin 2 →₀ ℕ} (a \lc{Finsupp}: a function with finite support, here simply a pair of natural numbers). Finally \lc{fin\_cases i} splits a goal over \lc{i : Fin 2} into the two cases \lc{0} and \lc{1}.
+
+\section{6. The tactic toolkit beyond the Natural Number Game}\label{the-tactic-toolkit-beyond-the-natural-number-game}
+
+As a baseline, the project uses all the tactics you know: \lc{rw} (including \lc{rw {[}← h{]}} and \lc{rw {[}…{]} at h}), \lc{exact}, \lc{apply}, \lc{intro}, \lc{induction … with | zero => … | succ n ih => …}, \lc{cases}/\lc{rcases}, \lc{use}/anonymous constructors, \lc{simp}, \lc{rfl}, \lc{have}. What follows is what is \emph{new}, with a pointer to a place in the project where it appears. Use it as a reference while reading Part II.
+
+\subsection{Structuring a proof}\label{structuring-a-proof}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Tactic
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+What it does
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Typical use here
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\lc{obtain ⟨x, hx⟩ := h} & Destructure an existential or \lc{∧}; \lc{rcases} with a pattern, and \lc{rintro} does the same for \lc{intro}. Patterns: \lc{⟨a, b⟩} for \lc{∧}/\lc{∃}, \lc{h \textbackslash{}| h'} for \lc{∨}, \lc{rfl} to substitute an equation. & \lc{obtain ⟨m, hm⟩ := hrq \_ hyx} \\
+\lc{refine ⟨?\_, ?\_⟩} & Provide a term with holes \lc{?\_}, each becoming a new goal. & \lc{box\_sum}, \lc{exists\_graded\_quotient} \\
+\lc{constructor} & Split \lc{∧} or \lc{↔} into two goals. & everywhere \\
+\lc{by\_cases h : p} & Case split on a proposition: goals with \lc{h : p} and \lc{h : ¬p}. & \lc{indicator\_identity} \\
+\lc{by\_contra h} and \lc{push\_neg at h} & Assume the negation of the goal; \lc{push\_neg} rewrites \lc{¬∀} into \lc{∃…¬} etc. & \lc{exists\_switch} \\
+\lc{set x := e with hx} & Name a subexpression and replace it everywhere in the goal. & \lc{tangent\_side}, \lc{vertex\_PS} \\
+\lc{generalize h : e = x} & Replace an expression by a fresh variable, forgetting what it was. & \lc{diff\_diff\_quadrant} \\
+\lc{calc a = b := p\textbackslash{}n \_ = c := q} & A chain of equalities or inequalities, each justified separately. & \lc{residue\_1d}, \lc{finite\_strip} \\
+\lc{conv\_lhs => rw {[}…{]}} & Rewrite inside only one side. & \lc{Lfun\_eq\_zero} \\
+\lc{congr 1}, \lc{funext x}, \lc{ext x} & Reduce \lc{f a = f b} to \lc{a = b}; prove two functions equal by evaluating at a point; prove two objects equal componentwise. & \lc{diff\_comm}, \lc{ps\_ext} \\
+\lc{convert h using 2} & Like \lc{exact h}, but leaving as goals the places where the types differ. & \lc{MomInt.add} \\
+\lc{change}, \lc{show} & Replace the goal with a definitionally equal one. & see Section 1 \\
+\lc{t <;> s} & Run tactic \lc{s} on every goal produced by \lc{t}. & \lc{refine Prod.ext ?\_ ?\_ <;> simp} \\
+\lc{split\_ifs with h} & Case-split on every \lc{if} in the goal. & \lc{toFinset\_boxF}, \lc{coneF\_halfPlane} \\
+\lc{subst}, \lc{rcases … with rfl} & Eliminate a variable using an equation. & \lc{ok\_pair} \\
+\end{longtable}
+
+\subsection{Automation that closes goals}\label{automation-that-closes-goals}
+
+These are the engines that make Lean proofs short. Each decides a \emph{class} of statements.
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Tactic
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+The class of goals it proves
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Example from the project
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\lc{ring} & Any equality that holds in a commutative ring (also with division in fields, as a ring of formal inverses). & \lc{det\_swap}: after \lc{det\_simp}, \lc{ring} finishes \\
+\lc{linarith} & A linear (in)equality over an ordered field, from hypotheses in context. It searches for a nonnegative linear combination of hypotheses contradicting the negated goal. Nonlinear terms like \lc{x*y} are treated as opaque atoms. & \lc{area2\_pos}, \lc{exists\_L\_nonneg} \\
+\lc{nlinarith {[}t₁, t₂{]}} & \lc{linarith} after also adding \emph{products of pairs} of hypotheses and the extra terms in brackets. For inequalities requiring one multiplication step. & \lc{tangent\_side}, \lc{Complement.lean} \\
+\lc{omega} & Linear arithmetic over ℕ and ℤ (with \lc{/} and \lc{\%} by constants and truncated subtraction). & \lc{box\_sum}, \lc{coneF\_subdiv} \\
+\lc{positivity} & Goals \lc{0 < e}, \lc{0 ≤ e}, \lc{e ≠ 0} where e is built from obviously positive pieces. & \lc{scal\_pos} \\
+\lc{field\_simp} & Clear denominators in a field equation, using that denominators are nonzero (found among hypotheses). Often followed by \lc{ring}. & \lc{iota\_linL}, \lc{vertex\_field} \\
+\lc{norm\_num} & Evaluate numeric expressions and prove numeric (in)equalities. & \lc{diff\_rayF} goals \\
+\lc{linear\_combination e} & Prove an equality by exhibiting it as a linear combination of hypotheses, with coefficients that may be arbitrary expressions; Lean checks the identity with \lc{ring}. & \lc{vertex\_PS} (Tour 9), \lc{zmod\_add\_one\_ne} \\
+\lc{gcongr} & Prove \lc{f(a) ≤ f(b)} from \lc{a ≤ b} for monotone expressions. & \lc{finite\_strip} \\
+\lc{abel} & Equalities in additive commutative groups. & \lc{diff\_comm} \\
+\lc{decide} & Decidable propositions, by evaluation. & \lc{Example.lean} \\
+\lc{fun\_prop} & Continuity/measurability goals by composing known continuous functions. & \lc{continuous\_dot} \\
+\lc{fin\_cases i} & Enumerate the finitely many values of \lc{i : Fin 2} etc. & \lc{eval\_axis0} \\
+\end{longtable}
+
+The \lc{simp} family needs a bit more care, because it is the main source of non-obvious behavior. Plain \lc{simp} rewrites the goal with a large database of lemmas tagged \lc{@{[}simp{]}}; \lc{simp {[}foo, bar{]}} adds more lemmas; \lc{simp only {[}foo, bar{]}} uses \emph{only} those, which makes a proof faster and less likely to break when the library changes. (The project has about 150 \lc{simp only} calls against about 110 \lc{simp {[}…{]}} and a few dozen bare \lc{simp}; a \lc{simp only {[}…{]}} list is typically what the command \lc{simp?} suggests after a first successful \lc{simp}.) Also: \lc{simp at h ⊢} simplifies hypothesis \lc{h} as well as the goal; \lc{simpa using h} simplifies goal and \lc{h} and then closes the goal with \lc{h}; \lc{simp\_rw} rewrites under binders such as \lc{∑ x, …}.
+
+\subsection{A custom tactic}\label{a-custom-tactic}
+
+The very first thing Polygon.lean does is define its own tactic, to handle the determinant \lc{det a b = a₁ b₂ − a₂ b₁} on pairs:
+
+\begin{verbatim}
+macro "det_simp" : tactic =>
+  `(tactic| simp only [det, Prod.fst_add, Prod.snd_add, Prod.fst_sub, Prod.snd_sub,
+    Prod.fst_neg, Prod.snd_neg, Prod.smul_fst, Prod.smul_snd, smul_eq_mul, Prod.fst_zero,
+    Prod.snd_zero] at *)
+
+lemma det_add_right (a b c : R × R) : det a (b + c) = det a b + det a c := by det_simp; ring
+\end{verbatim}
+
+The macro just abbreviates a long \lc{simp only} call: unfold \lc{det}, and compute the components of sums, differences, negations and scalar multiples of pairs. After it, the goal is a polynomial identity in the coordinates, which \lc{ring} proves. Two dozen lemmas in the project are exactly \lc{det\_simp; ring}, and more use it as a first step. This is the first illustration of how a project builds a \emph{local} automation layer, a good template for your own work.
+
+\subsection{\texorpdfstring{\lc{linear\_combination}, in action}{linear\_combination, in action}}\label{linear_combination-in-action}
+
+To see why \lc{linear\_combination} is so useful, here is the proof that \lc{i + 1 ≠ i} in \lc{ZMod n} (for \lc{n ≥ 3}), given the earlier lemma that \lc{1 ≠ 0} there:
+
+\begin{verbatim}
+lemma zmod_add_one_ne (hn : 3 ≤ n) (i : ZMod n) : i + 1 ≠ i := by
+  intro h; exact zmod_one_ne_zero hn (by linear_combination h)
+\end{verbatim}
+
+Here \lc{h : i + 1 = i} and the goal is \lc{(1 : ZMod n) = 0}. The goal\textquotesingle s left minus right is \lc{1 - 0}, and \lc{h}\textquotesingle s is \lc{(i + 1) - i}, which equal; \lc{ring} checks it. The later and more spectacular use is in \lc{vertex\_PS} (Tour 9), where the coefficients are products of entire power series.
+
+\section{7. Reading Mathlib: names, searching, and what to trust}\label{reading-mathlib-names-searching-and-what-to-trust}
+
+\textbf{Mathlib} is the large shared library of formalized mathematics on which the project is built (the project pins one specific version in \lc{lakefile.toml}). Because the library is huge, names follow strict conventions, and learning them lets you guess a lemma\textquotesingle s name:
+
+\begin{itemize}
+\tightlist
+\item
+  Name = a description of the statement, in order: \lc{mul\_comm} (a\emph{b = b}a), \lc{add\_sub\_cancel}, \lc{sum\_add\_distrib}, \lc{div\_eq\_div\_iff}, \lc{abs\_add\_le}. Symbols become words: \lc{lt} (\textless), \lc{le} (≤), \lc{pos} (0 \textless), \lc{nonneg} (0 ≤), \lc{ne\_zero} (≠ 0), \lc{neg}, \lc{sub}, \lc{mul}, \lc{div}, \lc{smul}, \lc{zero}, \lc{one}.
+\item
+  \lc{\_of\_} reads as "from": \lc{nonneg\_of\_mul\_nonneg\_right} is "(0 ≤ a) from (0 ≤ a*b) and 0 \textless{} b" (the conclusion first, then the hypothesis). \lc{\_iff} marks an equivalence, \lc{\_left}/\lc{\_right} say which side an operation acts on, \lc{\_comm}/\lc{\_assoc}/\lc{\_cancel} are what they say.
+\item
+  The namespace is the main type involved: \lc{Finset.sum\_comm}, \lc{Int.ceil\_le}, \lc{Nat.factorial\_succ}, \lc{MvPolynomial.funext}, \lc{PowerSeries.coeff\_mul}. With \lc{open Finset} etc. you may see the short names.
+\end{itemize}
+
+\textbf{Finding lemmas.} In VS Code: hover over any name for its statement; Ctrl-click to go to the definition. Commands you can type into a file: \lc{\#check name} (shows the statement), \lc{\#print name} (shows the definition), \lc{\#eval} (computes). Tactics that \emph{search}: \lc{exact?} (finds a lemma that closes the goal), \lc{apply?}, \lc{rw?}, \lc{simp?}; they print the lemma, which you then paste in place of the search. On the web: the Mathlib documentation site, the search engines \emph{Loogle} (search by shape of statement) and \emph{LeanSearch} (natural language), and the Lean Zulip chat. Several of the project\textquotesingle s lemmas are probably obtained like that: many one-line proofs consist of a single well-chosen Mathlib name.
+
+\textbf{What to trust.} You trust a formalization like this by (1) reading the \emph{statements} of the main theorems and the \emph{definitions} they depend on (\lc{Polygon}, \lc{carrier}, \lc{cone}, \lc{genFun}, \lc{Polygon.local\_EM}), which you already have a translation document for, (2) checking that the project builds without \lc{sorry} (a placeholder meaning "unproved"; there is none in these files), and (3) looking at the axioms used: the command \lc{\#print axioms Brion2D.Polygon.pick} lists them, and for a classical project the expected answer is just \lc{propext}, \lc{Classical.choice}, \lc{Quot.sound}, Lean\textquotesingle s three standard logical axioms. Everything in between, i.e. all the proof details of Part II, is checked by Lean\textquotesingle s small kernel and need not be trusted at all. That is why this guide spends its effort on \emph{understanding} proofs, not verifying them.
+
+The project\textquotesingle s own structure is standard: \lc{lakefile.toml} declares the library and the pinned Mathlib; \lc{lake build} compiles it; \lc{Brion2D.lean} imports all the files; \lc{Imports.lean}, \lc{ImportsFormal.lean}, \lc{ImportsAnalysis.lean} are "import collectors" (a convenient trick: each lists the Mathlib files used by a group of files, so a change in what they need is made in one place).
+
+\part{Part II. A guided tour of the files}\label{part-ii.-a-guided-tour-of-the-files}
+
+\section{\texorpdfstring{Tour 1. \lc{Polygon.lean}: polygons, determinants, and cyclic indexing}{Tour 1. Polygon.lean: polygons, determinants, and cyclic indexing}}\label{tour-1.-polygon.lean-polygons-determinants-and-cyclic-indexing}
+
+This file is where the geometry lives: it needs nothing but an ordered field. We have already seen the \lc{Polygon} structure and the \lc{det} macro. Here is the rest of the vocabulary:
+
+\begin{verbatim}
+def e (i : ZMod n) : K × K := P.v (i + 1) - P.v i            -- >> edge vector
+def L (i : ZMod n) (x : K × K) : K := det (P.e i) (x - P.v i) -- >> positive on the left of edge i
+def halfPlane (i : ZMod n) : Set (K × K) := {x | 0 ≤ P.L i x}
+def carrier : Set (K × K) := {x | ∀ i, 0 ≤ P.L i x}           -- >> the polygon: intersection of half-planes
+def cone (i : ZMod n) : Set (K × K) := P.halfPlane (i - 1) ∩ P.halfPlane i
+def area2 : K := ∑ i, det (P.v i) (P.v (i + 1))
+\end{verbatim}
+
+(Lines abridged from the source: the real ones have docstrings and are inside \lc{namespace Polygon}.) The polygon is \emph{defined} as the intersection of its half-planes, and the tangent cone at \lc{v i} as the intersection of two consecutive half-planes. \lc{area2} is twice the area given by the shoelace formula.
+
+\subsection{A cyclic-index lemma by contradiction and induction}\label{a-cyclic-index-lemma-by-contradiction-and-induction}
+
+The key combinatorial fact needed later: in a cyclic sequence of true/false values that is not constant, there is a place where it switches from false to true. This is a statement about \lc{ZMod n}, and the proof is a clean example of a classical argument in Lean:
+
+\begin{verbatim}
+lemma exists_switch (p : ZMod n → Prop) (h0 : ∃ i, ¬ p i) (h1 : ∃ k, p k) :
+    ∃ j, p j ∧ ¬ p (j - 1) := by
+  by_contra H
+  push_neg at H
+  obtain ⟨i, hi⟩ := h0
+  obtain ⟨k, hk⟩ := h1
+  have key : ∀ m : ℕ, ¬ p (i + m) := by
+    intro m
+    induction m with
+    | zero => simpa using hi
+    | succ m ih =>
+      intro hm
+      apply ih
+      have := H (i + (m + 1 : ℕ)) hm
+      have e : i + ((m + 1 : ℕ) : ZMod n) - 1 = i + (m : ZMod n) := by push_cast; ring
+      rwa [e] at this
+  apply key (k - i).val
+  rwa [ZMod.natCast_zmod_val, add_sub_cancel]
+\end{verbatim}
+
+Reading it line by line:
+
+\begin{itemize}
+\tightlist
+\item
+  \lc{by\_contra H; push\_neg at H}: assume there is \emph{no} switch. \lc{H} is initially \lc{¬ ∃ j, p j ∧ ¬ p (j-1)}; \lc{push\_neg} rewrites it to \lc{∀ j, p j → p (j - 1)}: whenever the sequence is true at j, it is true at j−1.
+\item
+  \lc{key} shows by induction on m that p is false at \lc{i, i+1, i+2, …} (where \lc{i} is a place where p is false). Base case \lc{m = 0}: \lc{simpa using hi} simplifies \lc{i + ((0 : ℕ) : ZMod n)} to \lc{i} and uses \lc{hi}. Step: suppose p (i+m+1); by \lc{H}, p (i+m+1−1) i.e. p(i+m), contradicting \lc{ih}. The small \lc{have e : … := by push\_cast; ring} is the bookkeeping to show \lc{i + (m+1) - 1 = i + m} in \lc{ZMod n}, where \lc{push\_cast} first moves the natural-number cast \lc{((m+1 : ℕ) : ZMod n)} to \lc{(m : ZMod n) + 1}.
+\item
+  Finally every element of \lc{ZMod n} is a natural-number cast, \lc{k = i + ((k - i).val : ℕ)}, so \lc{key} applied at \lc{m = (k - i).val} gives \lc{¬ p k}, a contradiction with \lc{hk}. \lc{ZMod.natCast\_zmod\_val} is the library lemma \lc{((x.val : ℕ) : ZMod n) = x}.
+\end{itemize}
+
+Notice the typical three-part rhythm of Lean proofs: classical setup (\lc{by\_contra}), an auxiliary claim proved by induction (\lc{have key}), and a short conclusion by rewriting with a library lemma.
+
+\subsection{A sum that telescopes: the edge functionals add up to a constant}\label{a-sum-that-telescopes-the-edge-functionals-add-up-to-a-constant}
+
+\begin{verbatim}
+/-- The sum of the edge functionals is the constant `area2`. -/
+lemma sum_L (x : K × K) : ∑ i, P.L i x = P.area2 := by
+  have h : ∀ i, P.L i x = det (P.v (i + 1)) x - det (P.v i) x + det (P.v i) (P.v (i + 1)) := by
+    intro i; rw [L, e]; det_simp; ring
+  simp only [h, sum_add_distrib, sum_sub_distrib, area2]
+  rw [show ∑ i, det (P.v (i + 1)) x = ∑ i, det (P.v i) x from
+    sum_shift (fun i => det (P.v i) x)]
+  ring
+\end{verbatim}
+
+The math: \lc{L\_i(x) = det(e\_i, x - v\_i) = det(v\_\{i+1\} - v\_i, x - v\_i)}, which expands to \lc{det(v\_\{i+1\}, x) - det(v\_i, x) + det(v\_i, v\_\{i+1\})} (the \lc{det\_simp; ring} step). Summing over i, the first two terms cancel cyclically (that is \lc{sum\_shift}), leaving \lc{∑ det(v\_i, v\_\{i+1\}) = area2}. In Lean: first prove the per-term formula \lc{h}, then \lc{simp only {[}h, sum\_add\_distrib, …{]}} splits the sum into three sums, then \lc{rw {[}show … from sum\_shift …{]}} replaces one sum by another (\lc{show A from B} is a term of type \lc{A} built by \lc{B}), and \lc{ring} closes the (now linear) goal. This lemma has a pleasant consequence:
+
+\begin{verbatim}
+/-- No point is strictly outside all supporting half-planes. -/
+lemma exists_L_nonneg (x : K × K) : ∃ i, 0 ≤ P.L i x := by
+  by_contra H
+  push_neg at H
+  have h1 : 0 < ∑ i, -P.L i x :=
+    Finset.sum_pos (fun i _ => neg_pos.mpr (H i)) univ_nonempty
+  rw [sum_neg_distrib, P.sum_L] at h1
+  linarith [P.area2_pos]
+\end{verbatim}
+
+If \lc{L\_i(x) < 0} for all i, then \lc{∑ (-L\_i(x)) > 0}, i.e. \lc{-area2 > 0}, contradicting \lc{area2 > 0} (proved in \lc{area2\_pos} from the convexity hypothesis). The same lemma also bounds the polygon: on \lc{P}, each \lc{L\_i(x) ≥ 0} and they sum to \lc{area2}, so each \lc{L\_i(x) ≤ area2} (\lc{L\_le\_area2}). That is how the project later shows that the polygon is bounded, hence has finitely many lattice points and a finite integral.
+
+\section{Tour 2. The Brianchon--Gram identity: geometry, then a double-counting argument}\label{tour-2.-the-brianchongram-identity-geometry-then-a-double-counting-argument}
+
+The goal of the rest of \lc{Polygon.lean} is a pointwise identity between indicator functions, which holds at every point \lc{x} of the plane:
+
+\lc{χ(P)(x) = Σᵢ χ(Cᵢ)(x) − Σᵢ χ(Hᵢ)(x) + 1}
+
+where \lc{Cᵢ} is the tangent cone at vertex i and \lc{Hᵢ} the half-plane of edge i. Indicators are defined once, for any ordered field, but with values in ℚ, so that indicators of sets in ℚ² and ℝ² live in the same kind of function space:
+
+\begin{verbatim}
+open Classical in
+/-- The indicator function of a subset of `K²`, with values in `ℚ`. -/
+def chi (s : Set (K × K)) (x : K × K) : ℚ := if x ∈ s then 1 else 0
+
+lemma chi_of_mem {s : Set (K × K)} {x : K × K} (h : x ∈ s) : chi s x = 1 := by
+  classical simp [chi, h]
+\end{verbatim}
+
+(\lc{classical} as a tactic: "from here on, treat every proposition as decidable".)
+
+\subsection{The geometric lemma}\label{the-geometric-lemma}
+
+The identity\textquotesingle s proof needs: if \lc{x} is outside \lc{P}, there is exactly one edge \lc{j} such that \lc{x} is in the half-plane of edge \lc{j} but not of edge \lc{j−1}. Existence is \lc{exists\_switch}, because the sequence \lc{i ↦ (x ∈ Hᵢ)} is not constant (shown with \lc{exists\_L\_nonneg} and the assumption that x is outside P). Uniqueness is the real geometric content, and is derived from this lemma:
+
+\begin{verbatim}
+/-- If the edge `j` is the first edge (in counterclockwise order) whose half-plane contains `x`,
+then all vertices lie weakly to the right of the line from `v j` towards `x`, strictly so for
+vertices other than `v j` and `v (j+1)`. -/
+lemma tangent_side {x : K × K} {j m : ZMod n} (hj : 0 ≤ P.L j x) (hj' : P.L (j - 1) x < 0)
+    (hm : m ≠ j) :
+    det (x - P.v j) (P.v m - P.v j) ≤ 0 ∧
+      (m ≠ j + 1 → det (x - P.v j) (P.v m - P.v j) < 0) := by
+  set c := P.e (j - 1)
+  set a := P.e j
+  set w := x - P.v j
+  set u := P.v m - P.v j
+  have h1 : det c w < 0 := by rw [P.L_pred] at hj'; exact hj'
+  have h2 : 0 ≤ det a w := hj
+  have h3 : 0 < det c a := P.det_e_pos j
+  have h4 : 0 ≤ det c u := by …
+  have h5' : 0 ≤ det a u := by …
+  have key := cramer c a w u
+  have hwa : det w a = -det a w := det_swap a w
+  refine ⟨?_, fun hm1 => ?_⟩
+  · by_contra hc
+    push_neg at hc
+    nlinarith [mul_pos h3 hc, mul_nonneg h2 h4, mul_nonneg (neg_nonneg.mpr h1.le) h5']
+  · …
+\end{verbatim}
+
+The geometry: \lc{c}, \lc{a} are the two edges at vertex \lc{v j}, \lc{w} points from \lc{v j} to \lc{x}, \lc{u} points from \lc{v j} to another vertex. The hypotheses say: \lc{x} is \emph{outside} the half-plane of the previous edge (\lc{det c w < 0}) and \emph{inside} that of edge j (\lc{det a w ≥ 0}), while convexity gives \lc{det c u ≥ 0} and \lc{det a u ≥ 0} for any other vertex (the elided proofs of \lc{h4}, \lc{h5'} use \lc{P.convex}, with the special cases \lc{m = j-1}, \lc{m = j+1} giving determinants that are 0). The conclusion: \lc{det w u ≤ 0}. The proof is a 2D Cramer identity (\lc{cramer}, proved in one line by \lc{det\_simp; ring}):
+
+\lc{det c a · det w u = det w a · det c u + det c w · det a u}.
+
+Since \lc{det w a = −det a w ≤ 0} and \lc{det c u ≥ 0}, the first term is \lc{≤ 0}; \lc{det c w < 0} and \lc{det a u ≥ 0} make the second \lc{≤ 0}; so the left side is \lc{≤ 0} and \lc{det c a > 0} forces \lc{det w u ≤ 0}. In Lean, \lc{by\_contra hc; push\_neg at hc} assumes the opposite, \lc{0 < det w u}; the three hints given to \lc{nlinarith} are exactly the products of known signs: \lc{0 < det c a * det w u}, \lc{0 ≤ det a w * det c u}... The \lc{nlinarith} call has \lc{key} available from the context, ring-normalizes all products into monomials in the coordinates, and finds the contradiction as a \emph{linear} combination of these monomials. So \lc{nlinarith} is mostly doing the bookkeeping that a human does by writing out the three sign statements. The uniqueness (\lc{switch\_unique}) then applies \lc{tangent\_side} twice, once in each direction.
+
+\subsection{The identity itself}\label{the-identity-itself}
+
+With these lemmas, the identity is a double count. Rewrite it as \lc{Σᵢ (χ(Hᵢ) − χ(Cᵢ)) = 1 − χ(P)} and examine each point:
+
+\begin{itemize}
+\tightlist
+\item
+  If \lc{x ∈ P}, every term is \lc{1 − 1 = 0} (\lc{x} is in every \lc{Hᵢ} and every \lc{Cᵢ}), and \lc{1 − χ(P)(x) = 0}.
+\item
+  If \lc{x ∉ P}, the term for \lc{i} is \lc{χ(Hᵢ) − χ(Hᵢ ∩ Hᵢ₋₁)}, which is 1 exactly when \lc{x ∈ Hᵢ} but \lc{x ∉ Hᵢ₋₁}, i.e. at the unique switch index \lc{j}; elsewhere it is 0. So the sum is 1, matching \lc{1 − 0}.
+\end{itemize}
+
+\begin{verbatim}
+theorem indicator_identity (x : K × K) :
+    chi P.carrier x = ∑ i, chi (P.cone i) x - ∑ i, chi (P.halfPlane i) x + 1 := by
+  have key : ∑ i, (chi (P.halfPlane i) x - chi (P.cone i) x) = 1 - chi P.carrier x := by
+    by_cases hx : x ∈ P.carrier
+    · rw [chi_of_mem hx, sub_self]
+      apply Finset.sum_eq_zero
+      intro i _
+      rw [chi_of_mem (hx i), chi_of_mem (show x ∈ P.cone i from ⟨hx (i - 1), hx i⟩), sub_self]
+    · rw [chi_of_not_mem hx, sub_zero]
+      have h0 : ∃ i, ¬ (0 ≤ P.L i x) := by
+        by_contra H; push_neg at H; exact hx H
+      obtain ⟨j, hj, hj'⟩ := exists_switch (fun i => 0 ≤ P.L i x) h0 (P.exists_L_nonneg x)
+      push_neg at hj'
+      rw [Finset.sum_eq_single j]
+      · rw [chi_of_mem (show x ∈ P.halfPlane j from hj),
+          chi_of_not_mem (show x ∉ P.cone j from fun h => absurd h.1 (not_le.mpr hj')), sub_zero]
+      · intro i _ hij
+        by_cases hi : x ∈ P.halfPlane i
+        · by_cases hi' : x ∈ P.halfPlane (i - 1)
+          · rw [chi_of_mem hi, chi_of_mem (show x ∈ P.cone i from ⟨hi', hi⟩), sub_self]
+          · exact absurd (P.switch_unique hi (not_le.mp hi') hj hj') hij
+        · rw [chi_of_not_mem hi, chi_of_not_mem (show x ∉ P.cone i from fun h => hi h.2),
+            sub_self]
+      · intro h; exact absurd (mem_univ j) h
+  rw [sum_sub_distrib] at key
+  linarith
+\end{verbatim}
+
+Points to notice in the Lean: (1) the first line states the identity in the better form \lc{key} and the last two lines (\lc{sum\_sub\_distrib}, \lc{linarith}) convert back, a very common move: \emph{prove the version that is easy to prove, then massage}. (2) The bullets \lc{·} focus on one goal at a time; the nesting mirrors the case tree (\lc{x ∈ P} or not; then \lc{x ∈ Hᵢ} or not; then \lc{x ∈ Hᵢ₋₁} or not). (3) \lc{Finset.sum\_eq\_single j} produces three goals, in order: the term at \lc{j} is what we want, all other terms vanish, and the side condition that \lc{j} belongs to the index set. (4) Membership proofs for the cone are built with anonymous constructors: \lc{x ∈ P.cone i} unfolds to the conjunction \lc{x ∈ P.halfPlane (i-1) ∧ x ∈ P.halfPlane i}, so \lc{⟨hi', hi⟩} proves it; and \lc{h.1}, \lc{h.2} take components. (5) Everything that is an \emph{inequality about coordinates} has been hidden in the lemmas; the final proof contains no coordinates at all.
+
+\section{\texorpdfstring{Tour 3. \lc{DiffVal.lean}: one abstract proof, used three times}{Tour 3. DiffVal.lean: one abstract proof, used three times}}\label{tour-3.-diffval.lean-one-abstract-proof-used-three-times}
+
+This file is the design centerpiece. The same \emph{proof pattern} is needed for three different notions of "sum over a region": lattice-point generating functions as rational functions, the same generating functions as formal power series, and formal exponential integrals (moment series). Instead of redoing the argument three times, the file isolates what is common.
+
+\textbf{The mathematics.} Let \lc{G} be an abelian group (translations of the plane or of the lattice), and for \lc{v ∈ G} let \lc{Δᵥ f = f − f(· − v)} act on functions \lc{f : G → R}. Suppose there is a class of \emph{good} functions (finitely supported, or decaying fast enough to integrate against), and a \emph{sum} \lc{T} on good functions, with \lc{T(Δᵥ f) = (1 − ε(v)) T(f)}, where \lc{ε(v)} is the factor by which translating \lc{f} by \lc{v} multiplies \lc{T(f)}; for lattice sums it is the monomial \lc{zᵛ}. A function \lc{f} is \emph{admissible} if some product of difference operators in allowed directions makes it good; then define \lc{val f = T(Δᵥ₁⋯Δᵥₖ f) / ∏(1 − ε(vⱼ))}, extending \lc{T} to many infinite sums (indicator of a cone, for instance). Facts to prove: this does not depend on the chosen directions, it is additive, and it vanishes on functions that are invariant under an allowed translation, such as half-planes. Then Brion\textquotesingle s theorem follows formally from the indicator identity of Tour 2.
+
+\subsection{Difference operators}\label{difference-operators}
+
+\begin{verbatim}
+/-- The difference operator `f ↦ f - f(· - v)`. -/
+def diff (v : G) (f : G → R) : G → R := fun x => f x - f (x - v)
+
+/-- Iterated difference operators. -/
+def diffs (l : List G) (f : G → R) : G → R := l.foldr diff f
+
+lemma diff_comm : diff v (diff w f) = diff w (diff v f) := by
+  funext x
+  simp only [diff]
+  rw [show x - v - w = x - w - v by abel]
+  abel
+
+@[simp] lemma diffs_cons (l : List G) : diffs (v :: l) f = diff v (diffs l f) := rfl
+
+lemma diffs_comm (l l' : List G) : diffs l (diffs l' f) = diffs l' (diffs l f) := by
+  induction l' with
+  | nil => rfl
+  | cons w l' ih => rw [diffs_cons, diffs_diff, ih, diffs_cons]
+\end{verbatim}
+
+\lc{diff v f} is a \emph{function} \lc{G → R} given by a lambda, so equalities between such functions are proved by \lc{funext x} ("function extensionality": to prove \lc{f = g} it suffices to prove \lc{f x = g x} for each x). \lc{abel} proves equalities in commutative additive groups, and \lc{show x - v - w = x - w - v by abel} is a one-off fact needed to make the expressions match before the final \lc{abel}. A list of directions is a \lc{List G}; \lc{diffs l f} applies the whole list by \lc{List.foldr}, a fold from the right: \lc{diffs {[}a, b{]} f = diff a (diff b f)}. \lc{diffs\_cons} holds by \lc{rfl}, since it is the definition of \lc{foldr} on a cons, and is tagged \lc{@{[}simp{]}}. Commutation of the whole list (\lc{diffs\_comm}) is by induction on a list, using the pairwise \lc{diff\_comm}.
+
+\subsection{The structure and the first consequences}\label{the-structure-and-the-first-consequences}
+
+The \lc{DiffVal} structure appears in Part I, Section 3. Its fields are the class \lc{good}, the functional \lc{T}, \lc{ε}, the set \lc{ok} of allowed directions, and axioms: \lc{good} is closed under \lc{+}, \lc{-} and \lc{diff}, \lc{T} is additive, and \lc{T (diff v f) = (1 - ε v) * T f}, and \lc{1 - ε v ≠ 0} for allowed directions. Everything below is written inside \lc{namespace DiffVal}, with \lc{variable (V : DiffVal G R F)}, so \lc{V.T}, \lc{V.good} etc. are available and each lemma takes \lc{V} as an argument. For example the effect of a list of difference operators is a product:
+
+\begin{verbatim}
+/-- The denominator `∏_{v ∈ l} (1 - ε(v))`. -/
+def den (l : List G) : F := (l.map fun v => 1 - V.ε v).prod
+
+lemma T_diffs (l : List G) (hf : V.good f) : V.T (diffs l f) = V.den l * V.T f := by
+  induction l with
+  | nil => simp
+  | cons w l ih => rw [diffs_cons, V.T_diff w (V.good_diffs l hf), ih, den_cons, mul_assoc]
+\end{verbatim}
+
+(\lc{l.map g} applies \lc{g} to each element, and \lc{.prod} multiplies the results.) After the structure comes the definition of \textbf{admissible} functions, \lc{Adm}, and \lc{val} (shown in Part I, Section 4), and then the theorem that the value is independent of the choice of directions, whose proof I give in full:
+
+\begin{verbatim}
+theorem val_eq (l : List G) (hl : ∀ v ∈ l, V.ok v) (hf : V.good (diffs l f)) :
+    V.val f = V.T (diffs l f) / V.den l := by
+  have h : V.Adm f := ⟨l, hl, hf⟩
+  rw [val, dif_pos h]
+  obtain ⟨hl', hf'⟩ := h.choose_spec
+  rw [div_eq_div_iff (V.den_ne_zero hl') (V.den_ne_zero hl)]
+  have e1 := V.T_diffs l hf'
+  have e2 := V.T_diffs h.choose hf
+  rw [diffs_comm f l h.choose] at e1
+  rw [mul_comm, ← e1, e2, mul_comm]
+\end{verbatim}
+
+The two choices are \lc{l} (given) and \lc{l' = h.choose} (what \lc{val} used). The mathematical content: both \lc{diffs l (diffs l' f)} and \lc{diffs l' (diffs l f)} are the same function (\lc{diffs\_comm}), and applying \lc{T\_diffs} to it in the two orders gives \lc{den l' · T(diffs l f) = den l · T(diffs l' f)} after commuting; that is exactly the cross-multiplied equation \lc{T(diffs l f) / den l = T(diffs l' f) / den l'}. In Lean, \lc{div\_eq\_div\_iff} turns the goal into the cross-multiplied form, which needs the two non-vanishing proofs, \lc{e1} and \lc{e2} record the two applications of \lc{T\_diffs}, and the last line is a calculation on the equations.
+
+From \lc{val\_eq}, additivity is easy. To add the valuations of two functions you use the \emph{concatenation} of their lists of operators, for which both become good:
+
+\begin{verbatim}
+lemma val_add (hf : V.Adm f) (hg : V.Adm g) : V.val (f + g) = V.val f + V.val g := by
+  obtain ⟨l, hl, hfl⟩ := hf
+  obtain ⟨l', hl', hgl⟩ := hg
+  have hL : ∀ v ∈ l ++ l', V.ok v := fun v hv => by
+    rcases List.mem_append.mp hv with h | h
+    exacts [hl v h, hl' v h]
+  have hf2 : V.good (diffs (l ++ l') f) := by
+    rw [diffs_append, diffs_comm f l l']; exact V.good_diffs l' hfl
+  have hg2 : V.good (diffs (l ++ l') g) := by rw [diffs_append]; exact V.good_diffs l hgl
+  rw [V.val_eq _ hL (by rw [diffs_add]; exact V.good_add hf2 hg2), V.val_eq _ hL hf2,
+    V.val_eq _ hL hg2, diffs_add, V.T_add hf2 hg2, add_div]
+\end{verbatim}
+
+The Lean idioms here: \lc{rcases … with h | h} splits a disjunction \lc{a ∈ l ∨ a ∈ l'}; \lc{exacts {[}t₁, t₂{]}} closes both resulting goals with the given terms; \lc{fun v hv => by …} mixes a lambda with a tactic block; the final \lc{rw} chains six rewrites. (Similar proofs give \lc{val\_neg}, \lc{val\_sub}, \lc{val\_sum}; and \lc{val\_eq\_zero\_of\_invariant}, which is \lc{val\_eq} with the one-element list \lc{{[}v{]}} where \lc{diff v f = 0}.)
+
+\subsection{The abstract Brion theorem}\label{the-abstract-brion-theorem}
+
+\begin{verbatim}
+theorem val_brion {ι : Type*} [Fintype ι] {fP : G → R} {C H : ι → G → R}
+    (hP : fP = (∑ i, C i - ∑ i, H i) + fun _ => 1) (hC : ∀ i, V.Adm (C i))
+    (hH : ∀ i, ∃ v, V.ok v ∧ diff v (H i) = 0) {v₀ : G} (h₀ : V.ok v₀) :
+    V.val fP = ∑ i, V.val (C i) := by
+  have hH' : ∀ i, V.Adm (H i) := fun i => by
+    obtain ⟨v, hv, h⟩ := hH i; exact V.adm_of_invariant hv h
+  have hCs := V.adm_sum univ C fun i _ => hC i
+  have hHs := V.adm_sum univ H fun i _ => hH' i
+  rw [hP, V.val_add (V.adm_sub hCs hHs) (V.adm_of_invariant h₀ (diff_const v₀ 1)),
+    V.val_sub hCs hHs, V.val_sum _ _ fun i _ => hC i, V.val_sum _ _ fun i _ => hH' i,
+    V.val_eq_zero_of_invariant h₀ (diff_const v₀ 1)]
+  have : ∀ i, V.val (H i) = 0 := fun i => by
+    obtain ⟨v, hv, h⟩ := hH i; exact V.val_eq_zero_of_invariant hv h
+  simp [this]
+\end{verbatim}
+
+Read the statement as the mathematics: if \lc{fP = Σ Cᵢ − Σ Hᵢ + 1} (\lc{hP}: here \lc{fun \_ => 1} is the constant function 1, and \lc{+}, \lc{∑}, \lc{-} on functions are pointwise), each \lc{Cᵢ} is admissible, each \lc{Hᵢ} is killed by some allowed translation (\lc{hH}), and some translation is allowed at all (\lc{h₀}, needed to dispose of the constant 1, which is invariant under every translation), then \lc{val fP = Σ val Cᵢ}. The proof: show everything is admissible (\lc{adm\_*} lemmas), rewrite \lc{val} of the right-hand side using additivity (\lc{val\_add}, \lc{val\_sub}, \lc{val\_sum}), and use that \lc{val} of an invariant function is 0. Notice what is \emph{not} here: no polygons, no lattice, no integrals, no rational functions. The whole thing is about functions on a group. That is exactly why it can be instantiated three times. Also note the form \lc{∀ \{v\}, ok v → 1 − ε v ≠ 0} of the field axiom \lc{ok\_den}: the denominators in the definition of \lc{val} are exactly the things that need to be nonzero, so the structure requires that fact, and nothing more.
+
+One more lemma of this file (stated before the structure), \lc{diff\_diff\_quadrant} ("the box lemma"), is the one place where geometry enters: applying Δ in two independent directions to the indicator of a quadrant \lc{\{α ≥ 0, β ≥ 0\}} gives the indicator of the half-open box \lc{\{0 ≤ α < c₁, 0 ≤ β < c₂\}}. Its proof (about 25 lines) reduces to a 1-D identity \lc{{[}0 ≤ a{]} − {[}0 ≤ a − c{]} = {[}0 ≤ a{]}{[}a < c{]}} by \lc{generalize α x = a}, a product of two such identities by \lc{ring}, and uses \lc{calc}. It is used in both the lattice and the real settings.
+
+\section{\texorpdfstring{Tour 4. Lattice generating functions and Brion\textquotesingle s theorem (\lc{GenFun.lean}, \lc{Brion.lean})}{Tour 4. Lattice generating functions and Brion\textquotesingle s theorem (GenFun.lean, Brion.lean)}}\label{tour-4.-lattice-generating-functions-and-brions-theorem-genfun.lean-brion.lean}
+
+Now we use \lc{DiffVal} for lattice sums. Three library objects appear first; the full definitions are in the appendix, but here is the idea.
+
+\begin{verbatim}
+abbrev Lat := ℤ × ℤ
+abbrev LP := AddMonoidAlgebra ℚ Lat      -- >> Laurent polynomials ℚ[z₁±, z₂±]
+abbrev K := FractionRing LP              -- >> rational functions ℚ(z₁, z₂)
+def zz (v : Lat) : LP := AddMonoidAlgebra.single v 1   -- >> the monomial z^v
+\end{verbatim}
+
+\lc{AddMonoidAlgebra ℚ Lat} is the algebra of finitely supported functions \lc{Lat → ℚ}, written as formal sums \lc{Σ cₓ zˣ}, with multiplication by convolution (so \lc{z\^{}v · z\^{}w = z\^{}\{v+w\}}): precisely the Laurent polynomials in two variables, since \lc{Lat = ℤ²}. \lc{FractionRing LP} is its field of fractions, in which one can divide by any nonzero Laurent polynomial. The generating function of a \emph{finite} set of lattice points is a Laurent polynomial, and that of an infinite set like a cone is only a rational function, which is why we need \lc{K}. The finitely supported function \lc{f} can be packaged as an element of \lc{LP} by \lc{toLP f hf} (where \lc{hf : FinSupp f}), and the lemma that makes \lc{Lat}-differences into multiplication is:
+
+\begin{verbatim}
+lemma toLP_diff (v : Lat) {f : Lat → ℚ} (hf : FinSupp f) (h : FinSupp (diff v f)) :
+    toLP (diff v f) h = (1 - zz v) * toLP f hf := by
+  apply AddMonoidAlgebra.coeff_injective
+  ext x
+  rw [sub_mul, one_mul, AddMonoidAlgebra.coeff_sub, Finsupp.sub_apply, zz,
+    AddMonoidAlgebra.coeff_single_mul_apply, one_mul, coeff_toLP, coeff_toLP, coeff_toLP,
+    neg_add_eq_sub]
+  rfl
+\end{verbatim}
+
+That is, the difference operator \lc{Δᵥ} on functions is multiplication by \lc{1 − zᵛ} on generating functions. The proof turns an equality of Laurent polynomials into equality of coefficient functions (\lc{coeff\_injective}, then \lc{ext x} to compare at each lattice point \lc{x}), and then rewrites with a chain of library lemmas about coefficients, a typical "library API" proof. Here there is nothing to understand except that each \lc{rw} step unfolds one definition; with the cursor after each comma you can watch the goal shrink. This is the proof of the \lc{T\_diff} axiom for lattice sums.
+
+\subsection{\texorpdfstring{One definition, two later uses: \lc{latVal}}{One definition, two later uses: latVal}}\label{one-definition-two-later-uses-latval}
+
+The definition \lc{latVal} (Section 3 of Part I) takes any ring homomorphism \lc{φ : LP →+* F} into a field \lc{F} with \lc{φ(1 − zᵛ) ≠ 0} for all \lc{v ≠ 0}, and produces a \lc{DiffVal}: \lc{good} is finite support, \lc{T f = φ(Σ f x · zˣ)}, \lc{ε v = φ(zᵛ)}, allowed directions are nonzero \lc{v}. For \lc{φ = algebraMap LP K} (the inclusion of Laurent polynomials into rational functions) this gives the generating function:
+
+\begin{verbatim}
+def genFun : DiffVal Lat ℚ K :=
+  latVal (algebraMap LP K) fun _ hv => algebraMap_ne_zero (one_sub_zz_ne_zero hv)
+\end{verbatim}
+
+The general \lc{φ} is not decoration: in \lc{ExpEM.lean} the same theorem is applied to \lc{φ} sending \lc{zᵐ} to \lc{e\^{}\{t⟨ξ,m⟩\}}, a formal power series, and Brion\textquotesingle s theorem comes for free in that setting too (\lc{Polygon.brion\_val} is stated for every \lc{φ}).
+
+\subsection{Brion\textquotesingle s theorem}\label{brions-theorem}
+
+To apply \lc{val\_brion} we need three ingredients, one for each hypothesis, all proved in \lc{Brion.lean}.
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  \textbf{The identity of functions on the lattice}, \lc{ind\_carrier\_eq}, comes from \lc{indicator\_identity} by evaluating at \lc{toQ x} (the lattice point viewed in ℚ²). Here \lc{ind s := fun x => chi s (toQ x)} is the lattice indicator.
+\item
+  \textbf{Half-planes are invariant under an allowed translation}. The edge direction \lc{eᵢ} is a rational vector, so to get a lattice translation parallel to the edge we clear denominators:
+
+\begin{verbatim}
+def intDir (e : ℚ × ℚ) : Lat := (e.1.num * e.2.den, e.2.num * e.1.den)
+\end{verbatim}
+
+  (\lc{Rat.num}, \lc{Rat.den} are the numerator and the denominator of a rational number in lowest terms.) It is a positive multiple of \lc{e} (\lc{toQ\_intDir}), so shifting by it does not change membership in the half-plane:
+
+\begin{verbatim}
+lemma diff_ind_halfPlane (i : ZMod n) : diff (intDir (P.e i)) (ind (P.halfPlane i)) = 0 := by
+  funext x
+  have h : toQ (x - intDir (P.e i)) ∈ P.halfPlane i ↔ toQ x ∈ P.halfPlane i := by
+    rw [toQ_sub, toQ_intDir]
+    simp only [halfPlane, Set.mem_setOf_eq, L_sub_smul, det_self, mul_zero, sub_zero]
+  simp only [diff, ind, Pi.zero_apply]
+  by_cases hx : toQ x ∈ P.halfPlane i
+  · rw [chi_of_mem hx, chi_of_mem (h.mpr hx), sub_self]
+  · rw [chi_of_not_mem hx, chi_of_not_mem (fun h' => hx (h.mp h')), sub_self]
+\end{verbatim}
+
+  The only mathematics is \lc{L\_sub\_smul}: \lc{L(y − t•w) = L(y) − t·det(e, w)}, and \lc{det(e, e) = 0} when \lc{w} is parallel to \lc{e}. The rest is the observation that both indicator values are equal, whichever side the point lies on.
+\item
+  \textbf{Cones are admissible}: two difference operators along the \emph{primitive} edge vectors make the cone indicator finitely supported (\lc{diffs\_ind\_cone\_prim}). Here a primitive vector is an integer vector whose coordinates have gcd 1, \lc{prim e}, the shortest lattice vector along an edge. The cone \lc{Cᵢ} is a quadrant in the coordinates \lc{(Fᵇ, Fₐ)} given by two integer-valued affine functions; the box lemma \lc{diff\_diff\_quadrant} from Tour 3 yields the indicator of the half-open fundamental parallelogram of the cone (\lc{boxL i}), which is finite because the set is bounded (\lc{finite\_strip}, via \lc{Set.finite\_Icc} on integer intervals).
+\end{enumerate}
+
+With these, Brion\textquotesingle s theorem is a single term:
+
+\begin{verbatim}
+theorem brion_val {F : Type*} [Field F] (φ : LP →+* F)
+    (hφ : ∀ v : Lat, v ≠ 0 → φ (1 - zz v) ≠ 0) :
+    (latVal φ hφ).val (ind P.carrier) = ∑ i, (latVal φ hφ).val (ind (P.cone i)) :=
+  (latVal φ hφ).val_brion P.ind_carrier_eq (fun i => P.admissible_cone i)
+    (fun i => ⟨_, intDir_ne_zero (P.e_ne_zero i), P.diff_ind_halfPlane i⟩)
+    (show ((1, 0) : Lat) ≠ 0 by simp)
+\end{verbatim}
+
+Compare with the statement of \lc{val\_brion}: the four arguments after the name are \lc{hP} (the indicator identity), \lc{hC} (admissible cones), \lc{hH} (each half-plane has an allowed translation that fixes it, here \lc{⟨\_, ok-proof, invariance-proof⟩} with the translation inferred as \lc{\_} from the invariance proof), and \lc{h₀} (some allowed translation exists: \lc{(1, 0) ≠ 0}). Then \lc{Polygon.brion} is \lc{P.brion\_val \_ \_}, and the following explicit version is obtained by computing \lc{S(Cᵢ)} from the box:
+
+\begin{verbatim}
+theorem genFun_cone (i : ZMod n) :
+    genFun.val (ind (P.cone i)) =
+      algebraMap LP K (toLP (P.indL i) (P.finSupp_indL i)) /
+        algebraMap LP K ((1 - zz (P.vb i)) * (1 - zz (P.va i)))
+\end{verbatim}
+
+i.e. \lc{S(Cᵢ) = (Σ\_\{x ∈ Πᵢ ∩ ℤ²\} zˣ) / ((1 − zᵇ)(1 − zᵃ))}, the classical form. Take stock of what this means: the whole Brion theorem, \emph{including} the algebra of rational functions and the lattice geometry, is a three-line term, because everything difficult was moved into reusable lemmas with the right generality. This is the working style of Lean proof development.
+
+\section{\texorpdfstring{Tour 5. Counting lattice points in a parallelogram (\lc{box\_sum})}{Tour 5. Counting lattice points in a parallelogram (box\_sum)}}\label{tour-5.-counting-lattice-points-in-a-parallelogram-box_sum}
+
+The formula for \lc{S(Cᵢ)} above contains the sum of \lc{zˣ} over the lattice points of a half-open parallelogram. To connect with Bernoulli numbers later (Tour 6) we need to evaluate sums of the form \lc{Σ\_\{x ∈ box\} g(det(q, x) − s)}, where \lc{g} depends on the point only through one coordinate. The following lemma turns this into a sum over \lc{D} consecutive integers, where \lc{D = det(a, b)} is the box\textquotesingle s area (the index of the lattice spanned by \lc{a, b} in \lc{ℤ²}):
+
+\begin{verbatim}
+theorem box_sum {M : Type*} [AddCommMonoid M] {q r : Lat} (hq : Int.gcd q.1 q.2 = 1)
+    (hr : detZ q r = 0) (hrq : ∀ y, detZ q y = 0 → ∃ k : ℤ, y = k • r)
+    (s : ℚ) (D : ℕ) (hD : 0 < D) (H : Lat → ℚ)
+    (hH : ∀ x (k : ℤ), H (x + k • r) = H x + k * D)
+    (Bx : Finset Lat)
+    (hBx : ∀ x, x ∈ Bx ↔ (0 ≤ (detZ q x : ℚ) - s ∧ (detZ q x : ℚ) - s < D) ∧
+      (0 ≤ H x ∧ H x < D))
+    (g : ℚ → M) :
+    ∑ x ∈ Bx, g ((detZ q x : ℚ) - s) = ∑ j ∈ range D, g (⌈s⌉ + j - s)
+\end{verbatim}
+
+The statement is intentionally general: \lc{q} primitive (a lattice vector with coprime coordinates), \lc{r} a generator of the lattice line \lc{\{y : det(q, y) = 0\}}, \lc{H} a second functional that grows by \lc{D} when you move along \lc{r}, and \lc{Bx} the box \lc{\{s ≤ det(q, x) < s + D, 0 ≤ H(x) < D\}} (written as an \lc{↔} characterizing membership, so it applies to any finset that equals the box). The values live in any additive commutative monoid \lc{M} (so the same lemma serves for sums of exponentials, power series, Laurent polynomials).
+
+The mathematics is a bijection. The map \lc{x ↦ det(q, x) − ⌈s⌉} sends the box to \lc{\{0, …, D−1\}}. It is onto because \lc{det(q, ·)} takes every integer value (Bezout, since \lc{q} is primitive), and a point with prescribed \lc{det(q, ·)} can be moved along \lc{r} (which does not change \lc{det(q, ·)}) until \lc{H} lies in \lc{{[}0, D)}, in exactly one way. Two small lemmas carry the number theory:
+
+\begin{verbatim}
+/-- Bezout: a primitive vector `q` has `detZ q y = j` solvable for every `j`. -/
+lemma detZ_surj {q : Lat} (hq : Int.gcd q.1 q.2 = 1) (j : ℤ) : ∃ y : Lat, detZ q y = j := by
+  refine ⟨(-(j * Int.gcdB q.1 q.2), j * Int.gcdA q.1 q.2), ?_⟩
+  have := Int.gcd_eq_gcd_ab q.1 q.2
+  rw [hq] at this
+  simp only [detZ]
+  linear_combination (-j) * this
+\end{verbatim}
+
+\lc{Int.gcdA a b} and \lc{Int.gcdB a b} are Bezout coefficients with \lc{gcd(a,b) = a·gcdA + b·gcdB} (the statement of \lc{Int.gcd\_eq\_gcd\_ab}). With \lc{gcd = 1} this gives the preimage \lc{y = (−j·B, j·A)} explicitly, and \lc{linear\_combination (-j) * this} checks \lc{q₁(jA) + q₂(jB) = j} using the Bezout equation. Notice the proof style: \emph{witness first} (\lc{refine ⟨witness, ?\_⟩}), then an algebraic check. The companion \lc{detZ\_ker} (the kernel of \lc{det(q, ·)} is \lc{ℤq}) is proved in the same way.
+
+The bijection itself is \lc{Finset.sum\_nbij'}, the "sum over a bijection" lemma, which needs the forward map, its inverse, and five facts: the maps land in the right sets (two goals), the two maps are inverse (two goals), and the summands agree. The Lean statement of the call is
+
+\begin{verbatim}
+  refine Finset.sum_nbij' (fun x => (detZ q x - ⌈s⌉).toNat) ?inv ?h1 ?h2 ?h3 ?h4 ?h5
+  case inv =>
+    -- inverse: choose a lattice point with the right `detZ` and shift it into the box
+    intro j
+    exact (Classical.choose (detZ_surj hq (⌈s⌉ + j))) +
+      ⌈-H (Classical.choose (detZ_surj hq (⌈s⌉ + j))) / D⌉ • r
+\end{verbatim}
+
+Two features to see here. First, named holes: \lc{?inv ?h1 …} are the goals \lc{refine} leaves, and \lc{case inv =>} selects one by name, so the five side conditions can be proved in any order or separately. Second, the inverse is defined by \lc{Classical.choose} on the surjectivity statement, then corrected by the multiple \lc{⌈−H(y)/D⌉} of \lc{r} that puts \lc{H} into \lc{{[}0, D)}. The remaining goals are linear arithmetic with ceilings: the facts \lc{Int.le\_ceil} (\lc{x ≤ ⌈x⌉}) and \lc{Int.ceil\_lt\_add\_one} (\lc{⌈x⌉ < x + 1}) feed \lc{linarith}, \lc{omega} handles the integer bookkeeping, and \lc{Int.ceil\_eq\_iff} is used to compute that the shift is exactly \lc{−m}. It is about 85 lines in total, the longest purely elementary proof in the project, and a good one to read on screen with the goal display.
+
+In short: \emph{a finite sum over a 2D box of lattice points is a 1D sum over \lc{range D}.} Next the 1D sum has to be computed.
+
+\section{\texorpdfstring{Tour 6. Formal power series and the residue lemma (\lc{Formal.lean})}{Tour 6. Formal power series and the residue lemma (Formal.lean)}}\label{tour-6.-formal-power-series-and-the-residue-lemma-formal.lean}
+
+The Euler--Maclaurin formula involves functions μ(ξ) that are analytic near ξ = 0, such as the function \lc{e\^{}\{τy\}/(1 − e\^{}y) + 1/y} built from Bernoulli polynomials. Instead of complex analysis, the project works with \emph{formal power series}. The first problem is how to encode a power series in two variables ξ = (ξ₀, ξ₁) so that algebra is easy.
+
+\begin{verbatim}
+abbrev A := MvPolynomial (Fin 2) ℝ      -- >> polynomials ℝ[ξ₀, ξ₁]
+abbrev PS := PowerSeries A              -- >> power series in one variable t, with coefficients in A
+abbrev KK := FractionRing PS            -- >> its field of fractions
+
+/-- The coefficient of `t^k` is homogeneous of degree `k` in `ξ`. -/
+def Graded (F : PS) : Prop := ∀ k, (coeff k F).IsHomogeneous k
+\end{verbatim}
+
+The encoding: a power series \lc{Σ\_α c\_α ξ\^{}α} is stored as \lc{Σ\_k t\^{}k (Σ\_\{|α|=k\} c\_α ξ\^{}α)}, grouped by total degree. A series in \lc{A⟦t⟧} encodes a genuine power series in ξ exactly when it is \textbf{graded}: its \lc{t\^{}k}-coefficient is a homogeneous polynomial of degree \lc{k}. \lc{MvPolynomial (Fin 2) ℝ} is the ring of real polynomials in two variables, \lc{PowerSeries A} is the ring of formal power series \lc{Σ aₖ X\^{}k} with coefficients in \lc{A}, and \lc{IsHomogeneous p k} says every monomial of \lc{p} has total degree \lc{k}. The trick has two advantages: \lc{PS} is an integral domain (Mathlib has the instance), so we can cancel nonzero factors and form fractions, and everything is a one-variable power series. Graded series are closed under all the operations used, and each closure lemma is short, for example:
+
+\begin{verbatim}
+lemma Graded.mul {F G : PS} (hF : Graded F) (hG : Graded G) : Graded (F * G) := fun k => by
+  rw [coeff_mul]
+  apply MvPolynomial.IsHomogeneous.sum
+  intro p hp
+  rw [mem_antidiagonal] at hp
+  rw [← hp]
+  exact (hF p.1).mul (hG p.2)
+\end{verbatim}
+
+The \lc{k}-th coefficient of a product is \lc{Σ\_\{i+j=k\} F\_i G\_j} (\lc{coeff\_mul}, a sum over \lc{antidiagonal k}); each term is homogeneous of degree \lc{i + j = k} (\lc{IsHomogeneous.mul}: degrees add), and a sum of homogeneous polynomials of degree \lc{k} is again so. Note that the statement ends with \lc{:= fun k => by …}: a \lc{Graded} statement is a \lc{∀ k}, so the proof is a function of \lc{k}, which then uses tactics.
+
+\subsection{Substitution}\label{substitution}
+
+\begin{verbatim}
+def lscale (ℓ : A) (g : PowerSeries ℝ) : PS :=
+  rescale ℓ (PowerSeries.map (algebraMap ℝ A) g)     -- >> g(t ℓ)
+
+def ev (x : Fin 2 → ℝ) : PS →+* PowerSeries ℝ := PowerSeries.map (MvPolynomial.eval x)
+\end{verbatim}
+
+\lc{lscale ℓ g} is \lc{g(tℓ)}: take a one-variable real series \lc{g}, view its coefficients as constants in \lc{A}, and substitute \lc{t ℓ} for the variable (\lc{rescale a f} is \lc{f(a·X)}; \lc{PowerSeries.map φ} applies the ring homomorphism \lc{φ} to every coefficient). For example \lc{E m := lscale (linG m) (exp ℝ)} is \lc{e\^{}\{t⟨ξ,m⟩\}}, where \lc{exp ℝ} is the series \lc{Σ X\^{}n/n!} and \lc{linG m} is the linear form \lc{m₁ξ₀ + m₂ξ₁}. Conversely \lc{ev x} substitutes the point \lc{ξ = x}, restricting a two-variable series to the line through the origin in direction \lc{x}. Lemmas like \lc{ev\_lscale : ev x (lscale ℓ g) = rescale (eval x ℓ) g} let one push \lc{ev} through every construction; they are used constantly, always as \lc{simp only {[}..., ev\_lscale, ev\_C, ev\_X{]}}. The reason to introduce \lc{ev} is a powerful extensionality principle (\lc{ps\_ext} in \lc{FormalInt.lean}): two series in \lc{PS} are equal if they agree after every substitution \lc{ξ = η}, which reduces identities of two-variable objects to identities of one-variable real series.
+
+\subsection{Bernoulli series and the one-dimensional residue identity}\label{bernoulli-series-and-the-one-dimensional-residue-identity}
+
+\begin{verbatim}
+def Bser (τ : ℝ) : PowerSeries ℝ :=
+  mk fun n => -(Polynomial.aeval τ (Polynomial.bernoulli (n + 1))) / (n + 1).factorial
+
+theorem Bser_spec (τ : ℝ) :
+    (1 - X * Bser τ) * (exp ℝ - 1) = X * rescale τ (exp ℝ)
+\end{verbatim}
+
+\lc{Polynomial.bernoulli n} is the Bernoulli polynomial of Mathlib, a polynomial over ℚ, and \lc{Polynomial.aeval τ} evaluates it at the real number τ. \lc{mk f} builds the power series whose \lc{n}-th coefficient is \lc{f n}. The characteristic identity \lc{Bser\_spec} says \lc{B\_τ(y) = e\^{}\{τy\}/(1 − e\^{}y) + 1/y}, rewritten without division. It is proved from Mathlib\textquotesingle s generating function for Bernoulli polynomials (\lc{Polynomial.bernoulli\_generating\_function}) by showing that two power series have the same coefficients: \lc{ext n}, then \lc{rcases n with \_ | n} for the constant term versus the successor case, and finally \lc{field\_simp} for the factorials. Also \lc{Td := bernoulliPowerSeries ℝ} is the Todd series \lc{y/(e\^{}y − 1)} and \lc{Td\_spec : Td * (exp ℝ - 1) = X}.
+
+The lemma that does the real work in the next file is the 1D identity behind the vanishing of residues: for an integer D \textgreater{} 0,
+
+\lc{(Σ\_\{j<D\} e\^{}\{(τ+j)t\}) · Td(Dt) = D (1 − t B\_τ(t))}.
+
+Here is its proof skeleton, which shows a classic technique, \emph{multiply both sides by something nonzero so as to avoid dividing}:
+
+\begin{verbatim}
+theorem residue_1d (τ : ℝ) (D : ℕ) (hD : 0 < D) :
+    (∑ j ∈ range D, rescale (τ + j) (exp ℝ)) * rescale (D : ℝ) Td =
+      PowerSeries.C (D : ℝ) * (1 - X * Bser τ) := by
+  have hD' : (D : ℝ) ≠ 0 := by exact_mod_cast hD.ne'
+  have h1 : rescale (D : ℝ) (exp ℝ) - 1 ≠ 0 := exp_sub_one_ne_zero hD'
+  have h2 : exp ℝ - 1 ≠ 0 := by
+    simpa [rescale_one] using exp_sub_one_ne_zero (c := 1) one_ne_zero
+  -- the geometric sum
+  have geom : (∑ j ∈ range D, rescale (τ + j) (exp ℝ)) * (exp ℝ - 1) =
+      rescale τ (exp ℝ) * (rescale (D : ℝ) (exp ℝ) - 1) := by
+    …
+  have hTd : rescale (D : ℝ) Td * (rescale (D : ℝ) (exp ℝ) - 1) =
+      PowerSeries.C (D : ℝ) * X := by
+    …
+  apply mul_right_cancel₀ (mul_ne_zero h1 h2)
+  calc (∑ j ∈ range D, rescale (τ + j) (exp ℝ)) * rescale (D : ℝ) Td *
+        ((rescale (D : ℝ) (exp ℝ) - 1) * (exp ℝ - 1))
+      = ((∑ j ∈ range D, rescale (τ + j) (exp ℝ)) * (exp ℝ - 1)) *
+          (rescale (D : ℝ) Td * (rescale (D : ℝ) (exp ℝ) - 1)) := by ring
+    _ = rescale τ (exp ℝ) * (rescale (D : ℝ) (exp ℝ) - 1) * (PowerSeries.C (D : ℝ) * X) := by
+        rw [geom, hTd]
+    _ = PowerSeries.C (D : ℝ) * ((1 - X * Bser τ) * (exp ℝ - 1)) *
+          (rescale (D : ℝ) (exp ℝ) - 1) := by
+        rw [Bser_spec]; ring
+    _ = _ := by ring
+\end{verbatim}
+
+Translated: \lc{geom} is the geometric sum \lc{(Σ\_\{j<D\} e\^{}\{(τ+j)t\})(e\^{}t − 1) = e\^{}\{τt\}(e\^{}\{Dt\} − 1)} (a telescoping sum, proved with \lc{Finset.sum\_range\_sub}), and \lc{hTd} is \lc{Td(Dt)(e\^{}\{Dt\} − 1) = Dt}. The step \lc{apply mul\_right\_cancel₀ (…)} says: to prove \lc{a = b} it suffices to prove \lc{a * c = b * c} for some nonzero \lc{c}, here \lc{c = (e\^{}\{Dt\} − 1)(e\^{}t − 1)}, whose nonzeroness is \lc{h1}, \lc{h2} (\lc{mul\_right\_cancel₀} is valid in any ring without zero divisors). After that, \lc{calc} presents the calculation as a chain: the first step is a pure rearrangement (\lc{by ring}), the second substitutes \lc{geom} and \lc{hTd}, the third uses \lc{Bser\_spec}, the last is \lc{ring} again. In a \lc{calc}, \lc{\_} means "the right-hand side of the previous line", and the final \lc{\_ = \_} has the goal\textquotesingle s right-hand side as its target. This is a model of how Lean proofs of identities are written: no division, no clever manipulation, just a sequence of \lc{ring} and \lc{rw}.
+
+\subsection{Divisibility by ξ₀ξ₁}\label{divisibility-by-ux3beux2080ux3beux2081}
+
+The other tool in \lc{Formal.lean} is a divisibility criterion:
+
+\begin{verbatim}
+theorem exists_graded_quotient {Ψ : PS} (hΨ : Graded Ψ) {c₀ c₁ : ℝ} (h₀ : c₀ ≠ 0)
+    (h₁ : c₁ ≠ 0) (e₀ : ev ![c₀, 0] Ψ = 0) (e₁ : ev ![0, c₁] Ψ = 0) :
+    ∃ Q : PS, Graded Q ∧
+      Ψ = X ^ 2 * PowerSeries.C (MvPolynomial.X 0 * MvPolynomial.X 1) * Q
+\end{verbatim}
+
+In words: a graded series that vanishes (as a series in \lc{t}) at a nonzero point of each coordinate axis is \lc{t²ξ₀ξ₁} times a graded series. The reasoning: a homogeneous polynomial \lc{P} of degree \lc{k} satisfies \lc{P(c, 0) = (coefficient of ξ₀\^{}k) · c\^{}k}, so vanishing at a nonzero point of the ξ₀-axis kills the pure power \lc{ξ₀\^{}k}, and similarly for ξ₁; every other monomial of degree \lc{k} contains both ξ₀ and ξ₁. This is \lc{eq\_XY\_mul\_div}, which uses \lc{MvPolynomial.divMonomial} and \lc{modMonomial} (quotient and remainder on division of a polynomial by a monomial, with \lc{divMonomial\_add\_modMonomial}: \lc{P = X\^{}s * (P / X\^{}s) + (P mod X\^{}s)}) and proves that the remainder is zero by comparing coefficients monomial by monomial (\lc{ext m}, \lc{by\_cases}, \lc{fin\_cases}, \lc{omega}). The series-level theorem then constructs the quotient coefficientwise by \lc{mk fun k => divMonomial (coeff (k + 2) Ψ) s11}, a power series defined by a formula, and proves the identity with \lc{PowerSeries.ext} (equality of coefficients), splitting into the cases \lc{k < 2} (where the coefficient of \lc{Ψ} must vanish for degree reasons) and \lc{k ≥ 2}.
+
+\section{\texorpdfstring{Tour 7. The vertex functions μ and why they are power series (\lc{Mu.lean})}{Tour 7. The vertex functions μ and why they are power series (Mu.lean)}}\label{tour-7.-the-vertex-functions-ux3bc-and-why-they-are-power-series-mu.lean}
+
+This is the mathematical heart of Euler--Maclaurin (Berline--Vergne\textquotesingle s Prop. 4.9 in dimension 2). Brion\textquotesingle s theorem expresses the lattice sum \lc{S(P)} as a sum of cone terms \lc{S(Cᵢ)}, which are not power series in ξ: they have poles along \lc{⟨ξ,a⟩ = 0} and \lc{⟨ξ,b⟩ = 0}, where \lc{a, b} are the primitive generators of the cone. The integral \lc{I(Cᵢ)} has the \emph{leading} part of these poles. The correction terms needed to match them are the μ-functions: at each edge, a one-variable Bernoulli function \lc{μ\_e}; at each vertex, a function \lc{μ\_v} defined so that
+
+\lc{S(Cᵢ) = e\^{}\{⟨ξ,vᵢ⟩\} μ\_\{vᵢ\} + μ\_\{eᵢ\} I(ray from vᵢ along a) + μ\_\{eᵢ₋₁\} I(ray along b) + I(Cᵢ)}.
+
+The theorem to prove is that \lc{μ\_\{vᵢ\}}, defined by this equation (so a priori a fraction in \lc{KK}), has no poles. Here is how the project sets it up.
+
+\subsection{Edge functions and the series Ψ}\label{edge-functions-and-the-series-ux3c8}
+
+\begin{verbatim}
+/-- `μ_{e_j}(ξ) = B_{τⱼ}(⟨ξ, wⱼ⟩ / det(uⱼ, wⱼ))`, in the frame `f`. -/
+def muE (f : ℝ × ℝ → A) (j : ZMod n) : PS :=
+  lscale (MvPolynomial.C (1 / det (P.uR j) (P.wR cm j)) * f (P.wR cm j)) (Bser (P.tau j))
+
+/-- `Ψᵢ = t² ⟨ξ,a⟩⟨ξ,b⟩ μ_{vᵢ}`, written in the frame `f`. -/
+def Psi (f : ℝ × ℝ → A) (i : ZMod n) : PS :=
+  (∑ x ∈ P.boxL i, lscale (f (castR (toQ x) - castR (P.v i))) (exp ℝ)) *
+      lscale (f (P.aR i)) Td * lscale (f (P.bR i)) Td -
+    PowerSeries.C (MvPolynomial.C (P.Dz i : ℝ)) +
+    X * PowerSeries.C (f (P.bR i)) * P.muE cm f i +
+    X * PowerSeries.C (f (P.aR i)) * P.muE cm f (i - 1)
+\end{verbatim}
+
+The data: \lc{uⱼ} is the primitive integer vector along edge \lc{j}; \lc{wⱼ = cm.c (eⱼ)} is the chosen \emph{complement} direction transverse to that edge (this is where the arbitrary choice of complement map enters the formula; Tour 11 uses it again for cones at the origin); \lc{sⱼ = det(uⱼ, vⱼ)} and \lc{τⱼ = ⌈sⱼ⌉ − sⱼ ∈ {[}0,1)}. The edge function is the Bernoulli series \lc{B\_τ} evaluated at \lc{y = ⟨ξ, w⟩ / det(u, w)}. \lc{Ψᵢ} is what remains after multiplying the vertex equation by \lc{t²⟨ξ,a⟩⟨ξ,b⟩}: the box sum times two Todd series (these express \lc{S(Cᵢ)} times the denominators, via \lc{genFun\_cone}), minus the integral term \lc{D = det(a,b)}, plus the two edge corrections. Defining \lc{Ψ} explicitly (a plain element of \lc{PS}, no division) is what lets the project avoid fractions until the very end.
+
+The parameter \lc{f : ℝ×ℝ → A} is a \textbf{frame}: it says how a vector \lc{m} turns into a linear form in ξ. Two frames are used, the global one \lc{linG m = m₁ξ₀ + m₂ξ₁}, i.e. \lc{⟨ξ, m⟩}, and the \emph{local} one \lc{linL i m}, in which \lc{a} and \lc{b} become the coordinates themselves (\lc{⟨ξ, a⟩ = ξ₀}, \lc{⟨ξ, b⟩ = ξ₁}). In the local frame the divisibility lemma of Tour 6 applies directly, because "vanishing on the axes" means vanishing at \lc{⟨ξ,a⟩ = 0} or \lc{⟨ξ,b⟩ = 0}. A change of frame is an algebra homomorphism \lc{iota i := MvPolynomial.aeval !{[}linG (aR i), linG (bR i){]}} of \lc{A}, and the lemma \lc{map\_Psi} says it transports \lc{Ψ} from one frame to the other (the proof is one \lc{simp only} of homomorphism lemmas). This "prove it in good coordinates and transport" pattern appears often in formalization.
+
+\subsection{The residue computation}\label{the-residue-computation}
+
+The two lemmas \lc{ev\_axis0} and \lc{ev\_axis1} say that \lc{Ψ} in the local frame, evaluated at \lc{ξ = (D, 0)} and \lc{ξ = (0, D)}, is zero. Take \lc{ev\_axis1}. Evaluating at \lc{(0, D)} makes \lc{⟨ξ,a⟩ = 0} and \lc{⟨ξ,b⟩ = D}. The sum over the box becomes \lc{Σ\_x e\^{}\{t·det(a, x − v)\}}, and that is where Tour 5 enters:
+
+\begin{verbatim}
+  have hbox : ∑ x ∈ P.boxL i, rescale (det (P.aR i) (castR (toQ x) - castR (P.v i))) (exp ℝ) =
+      ∑ j ∈ range (P.Dn i), rescale (P.tau i + j) (exp ℝ) := by
+    …
+    rw [box_sum (q := P.va i) (r := P.va i) (P.pu_gcd i) (detZ_self _)
+      (fun y hy => detZ_ker (P.pu_gcd i) hy) (P.sv i) (P.Dn i) (P.Dn_pos i) (P.Fb i) ?hH
+      (P.boxL i) ?hBx (fun y : ℚ => rescale (y : ℝ) (exp ℝ))]
+    …
+\end{verbatim}
+
+So the lattice points of the box have been converted into \lc{Σ\_\{j<D\} e\^{}\{(τ+j)t\}}, which is the left factor in \lc{residue\_1d}. Then the whole identity is:
+
+\begin{verbatim}
+  have hres := residue_1d (P.tau i) (P.Dn i) (P.Dn_pos i)
+  have hDn : ((P.Dn i : ℕ) : ℝ) = (P.Dz i : ℝ) := by exact_mod_cast P.Dn_cast i
+  simp only [Psi, muE, map_add, map_sub, map_mul, map_sum, ev_lscale, ev_C, ev_X, hf,
+    MvPolynomial.eval_C, det_self, rescale_zero_Td, mul_one, P.det_aR_bR, uR_eq_aR]
+  rw [hbox, one_div, inv_mul_cancel₀ (by rw [← uR_eq_aR]; exact hw), rescale_one,
+    RingHom.id_apply, ← hDn, hres]
+  simp only [map_zero, mul_zero, add_zero, zero_mul]
+  ring
+\end{verbatim}
+
+Read it as a computation. \lc{simp only {[}… map\_add, map\_mul, map\_sum, ev\_lscale, …{]}} pushes the evaluation homomorphism \lc{ev} through every sum, product and \lc{lscale} in the definition of \lc{Ψ}, turning everything into one-variable real series. The terms with \lc{det\_self} (\lc{det a a = 0}) die. Then \lc{rw {[}hbox, …, hres{]}} replaces the box sum, clears the factor \lc{1/det(u,w)} against \lc{det(u,w)} (\lc{inv\_mul\_cancel₀} needs \lc{hw : det u w ≠ 0}, the transversality of the complement direction), and applies \lc{residue\_1d}; what is left is an identity which \lc{ring} verifies. The geometric meaning is the classical one: \emph{the residue of the lattice sum along each edge direction is exactly cancelled by the Bernoulli correction}. The lemma \lc{ev\_axis0} is the same computation for the other edge, using \lc{box\_sum} with \lc{q = pu (i-1)}.
+
+\subsection{Putting it together}\label{putting-it-together}
+
+\begin{verbatim}
+theorem mu_vertex_analytic (i : ZMod n) :
+    ∃ μ : PS, Graded μ ∧
+      P.Psi cm linG i = X ^ 2 * PowerSeries.C (linG (P.aR i) * linG (P.bR i)) * μ := by
+  have hD : (P.Dz i : ℝ) ≠ 0 := by exact_mod_cast (P.Dz_pos i).ne'
+  obtain ⟨Q, hQ, hΨ⟩ := exists_graded_quotient (P.graded_Psi_linL cm i) hD hD
+    (P.ev_axis0 cm i) (P.ev_axis1 cm i)
+  refine ⟨PowerSeries.map (P.iota i).toRingHom Q, graded_map_aeval ?_ hQ, ?_⟩
+  · intro j; fin_cases j <;> exact isHomogeneous_lin _ _
+  · rw [← P.map_Psi cm i (P.iota i) _ _ (P.iota_linL i), hΨ]
+    …
+\end{verbatim}
+
+The first \lc{obtain} produces, in the local frame, a graded quotient \lc{Q} with \lc{Ψ = t²ξ₀ξ₁ Q}; the \lc{refine} then transports \lc{Q} back to the global frame by \lc{iota}. Note the \emph{existential} statement: the theorem asserts that a graded \lc{μ} exists, it does not give \lc{μ} a name. In the next file (Tour 9) \lc{muV := Classical.choose (P.mu\_vertex\_analytic cm i)} turns this into a function, and the equation \lc{Ψ = t²⟨ξ,a⟩⟨ξ,b⟩ μ} together with cancellation in the domain \lc{PS} (\lc{muV\_unique}) pins it down.
+
+One more thing to appreciate in this file is \lc{graded\_Psi\_linL}: gradedness of \lc{Ψ} in the local frame is proved by a single term built from the closure lemmas of Tour 6.
+
+\begin{verbatim}
+  unfold Psi
+  refine ((((Graded.sum _ _ fun x _ => graded_lscale (hl _) _).mul
+    (graded_lscale (hl _) _)).mul (graded_lscale (hl _) _)).sub (graded_C _)).add
+    (graded_X_mul (hl _) (hmu _)) |>.add (graded_X_mul (hl _) (hmu _))
+\end{verbatim}
+
+The shape of this term is exactly the shape of the formula for \lc{Ψ}: a graded sum, times a graded series, times a graded series, minus a constant, plus two terms of the form \lc{X · C(ℓ) · (graded)}. The proof \emph{follows the syntax tree} of the definition, with the underscores \lc{\_} inferred by unification. This is a recurring style: set up a family of closure lemmas, then prove a property of a complicated expression by assembling them.
+
+\section{\texorpdfstring{Tour 8. Integrals: moment series and the formal integral Brion theorem (\lc{RealPolygon.lean}, \lc{FormalInt.lean})}{Tour 8. Integrals: moment series and the formal integral Brion theorem (RealPolygon.lean, FormalInt.lean)}}\label{tour-8.-integrals-moment-series-and-the-formal-integral-brion-theorem-realpolygon.lean-formalint.lean}
+
+We now need the \emph{integral} side of Euler--Maclaurin: \lc{I(C) = ∫\_C e\^{}\{t⟨ξ,x⟩\} dx}, again as a formal object. The same abstract theorem handles it, but now \lc{G = ℝ²} and the good functions are those that can be integrated against polynomials.
+
+\subsection{Background: integrals in Mathlib}\label{background-integrals-in-mathlib}
+
+\lc{MeasureTheory.volume} is the Lebesgue measure; \lc{∫ x, f x} is the Bochner integral with respect to it, \lc{∫ x in S, f x} the integral over a set \lc{S}, \lc{∫ s in (0:ℝ)..1, g s} the interval integral. \lc{Integrable f} says \lc{f} is measurable with finite integral, \lc{MeasurableSet S} that \lc{S} can be measured, \lc{IsCompact}, \lc{Continuous} are the usual topological notions. \textbf{Another junk value:} if \lc{f} is not integrable, \lc{∫ x, f x} is \emph{defined to be 0}, so lemmas such as \lc{integral\_add} carry integrability hypotheses, and most of the technical lines of this file are about producing those. The project defines the class of functions that are fine:
+
+\begin{verbatim}
+/-- `f` times any continuous function is integrable. -/
+def MomInt (f : ℝ × ℝ → ℝ) : Prop := ∀ g : ℝ × ℝ → ℝ, Continuous g → Integrable (fun x => f x * g x)
+\end{verbatim}
+
+Indicators of bounded measurable sets (compact closure) are in this class: \lc{momInt\_indR}, using that a continuous function is integrable on a compact set (\lc{ContinuousOn.integrableOn\_compact}). Closure under \lc{+}, \lc{−}, translation, and \lc{diff} is proved in a few lines each (\lc{MomInt.add}, \lc{.neg}, \lc{.shift}, \lc{.diff}).
+
+\subsection{The moment series}\label{the-moment-series}
+
+\begin{verbatim}
+def momPoly (f : ℝ × ℝ → ℝ) (k : ℕ) : A :=
+  ∑ j ∈ range (k + 1), MvPolynomial.C ((k.choose j : ℝ) / k.factorial *
+    ∫ x, f x * (x.1 ^ j * x.2 ^ (k - j))) * (MvPolynomial.X 0 ^ j * MvPolynomial.X 1 ^ (k - j))
+
+/-- The moment generating series `M(f) = ∫ f(x) e^{t⟨ξ,x⟩} dx`. -/
+def mom (f : ℝ × ℝ → ℝ) : PS := mk (momPoly f)
+\end{verbatim}
+
+The coefficient of \lc{t\^{}k} is \lc{∫ f(x) ⟨ξ,x⟩\^{}k/k! dx}, written \emph{as a polynomial in ξ} by expanding the power with the binomial theorem; this is the only way to put it into the ring \lc{A}. To compute with it we evaluate at a point \lc{ξ = η}: \lc{ev\_mom} shows that this yields the series \lc{Σ t\^{}k ∫ f(x)⟨η,x⟩\^{}k/k!}, with the integrals now of an ordinary function. Which identities can be checked pointwise? All of them, by the extensionality theorem I mentioned in Tour 6:
+
+\begin{verbatim}
+theorem ps_ext {F G : PS} (h : ∀ η : ℝ × ℝ, ev (pt η) F = ev (pt η) G) : F = G := by
+  refine PowerSeries.ext fun k => MvPolynomial.funext fun x => ?_
+  have hx : x = pt (x 0, x 1) := by ext i; fin_cases i <;> rfl
+  have := congrArg (coeff k) (h (x 0, x 1))
+  simp only [ev, coeff_map] at this
+  rw [hx]; exact this
+\end{verbatim}
+
+\lc{MvPolynomial.funext} is the fact that over an infinite field, two polynomials which give the same function are equal (false over finite fields: it is where ℝ being infinite is used). After \lc{PowerSeries.ext} (series are equal when coefficients are) and \lc{MvPolynomial.funext} (polynomials are equal when all their evaluations are), the goal is: for each \lc{k} and each point, the coefficients agree, which is the hypothesis \lc{h}. The next theorem is typical use: the translation rule \lc{M(f(· − v)) = E(v) M(f)}, whose proof moves to a point \lc{η} by \lc{ps\_ext}, applies the translation invariance of the Lebesgue integral, and then re-expands with the binomial theorem:
+
+\begin{verbatim}
+  have e1 : ∫ x, f (x - v) * (dot η x ^ k / k.factorial) =
+      ∫ y, f y * ((dot η y + dot η v) ^ k / k.factorial) := by
+    rw [← integral_sub_right_eq_self (fun y => f y * ((dot η y + dot η v) ^ k / k.factorial)) v]
+    congr 1; funext x; rw [dot_sub, sub_add_cancel]
+\end{verbatim}
+
+The Mathlib theorem \lc{integral\_sub\_right\_eq\_self} (\lc{∫ f(x − v) dx = ∫ f(x) dx}) needs the \emph{instance} that Lebesgue measure on \lc{ℝ × ℝ} is invariant under translations, which Mathlib did not provide in the needed form; the project adds one, line 43 of \lc{RealPolygon.lean}: \lc{instance : (volume : Measure (ℝ × ℝ)).IsAddRightInvariant := by rw {[}Measure.volume\_eq\_prod{]}; infer\_instance}. This is an example of \emph{supplying a missing instance} locally (reduce to the product-measure form, where Lean finds the instance).
+
+Then \lc{mom\_diff : mom (diff v f) = (1 - E v) * mom f}, and that is all that is needed for the second \lc{DiffVal}:
+
+\begin{verbatim}
+def fInt : DiffVal (ℝ × ℝ) ℝ KK where
+  good := MomInt
+  T f := algebraMap PS KK (mom f)
+  ε v := algebraMap PS KK (E v)
+  ok v := v ≠ 0
+  good_zero := momInt_zero
+  good_add := MomInt.add
+  good_neg := MomInt.neg
+  good_diff v h := h.diff v
+  T_add hf hg := by rw [mom_add hf hg, map_add]
+  T_diff v hf := by rw [mom_diff hf v, map_mul, map_sub, map_one]
+  ok_den hv := by
+    rw [← map_one (algebraMap PS KK), ← map_sub]; exact algebraMap_ne_zero' (one_sub_E_ne_zero hv)
+\end{verbatim}
+
+Compare with \lc{latVal}: same shape, different ingredients. Values are in \lc{KK}, the translation factor is \lc{E v = e\^{}\{t⟨ξ,v⟩\}}, and \lc{algebraMap PS KK} is the inclusion into the fraction field.
+
+\subsection{Integral over a parallelogram, and the integral Brion theorem}\label{integral-over-a-parallelogram-and-the-integral-brion-theorem}
+
+The fundamental parallelograms are now real, and the box lemma \lc{diff\_diff\_quadrant} is used again with \lc{α = L(i−1)}, \lc{β = L(i)} (lemma \lc{diffs\_indR\_cone}: two differences of the cone indicator give the indicator of \lc{rbox i}). The moments of a half-open parallelogram \lc{c + {[}0,1)u + {[}0,1)w} are computed by Mathlib\textquotesingle s change-of-variables theorem:
+
+\begin{verbatim}
+lemma setIntegral_para (c u w : ℝ × ℝ) (hD : det u w ≠ 0) (g : ℝ × ℝ → ℝ) :
+    ∫ x in para c u w, g x =
+      |det u w| * ∫ p in Set.Ico (0 : ℝ) 1 ×ˢ Set.Ico (0 : ℝ) 1, g (c + linPair u w p)
+\end{verbatim}
+
+Here \lc{para c u w} is the image of the unit square under the affine map \lc{p ↦ c + p₁u + p₂w}, \lc{linPair u w} is that linear map as a \emph{continuous linear map} (\lc{ℝ×ℝ →L{[}ℝ{]} ℝ×ℝ}, built from a matrix with \lc{Matrix.toLin}), and its determinant is \lc{det u w} (\lc{det\_linPair}). The proof applies \lc{integral\_image\_eq\_integral\_abs\_det\_fderiv\_smul}, which requires: the domain is measurable, the map has a derivative at each point (\lc{HasFDerivWithinAt}), and the map is injective on the domain (proved by cross-multiplying with \lc{det ≠ 0}). Then Fubini (\lc{setIntegral\_prod}) splits the square integral into two 1-D integrals, and \lc{integral\_affine\_pow} identifies \lc{∫₀¹ (a + bs)\^{}k/k! ds} as the \lc{k}-th coefficient of \lc{e\^{}\{at\} F(bt)}, with \lc{F(y) = (e\^{}y − 1)/y} (\lc{Fser}). The result is \lc{mom\_para}:
+
+\lc{M(c + {[}0,1)u + {[}0,1)w) = |det(u,w)| · E(c) · F(t⟨ξ,u⟩) · F(t⟨ξ,w⟩)}.
+
+The cone integral then follows from \lc{val\_eq} exactly as in the discrete case (\lc{fInt\_cone}: \lc{I(Cᵢ) = det(e\_\{i−1\}, eᵢ) E(vᵢ) / (t⟨ξ,eᵢ⟩ · t⟨ξ,−e\_\{i−1\}⟩)}), and the second Brion theorem is a one-liner of the same shape as the first:
+
+\begin{verbatim}
+theorem mom_brion :
+    algebraMap PS KK (mom (indR P.carrier)) =
+      ∑ i, algebraMap PS KK (PowerSeries.C (MvPolynomial.C (P.D i)) * E (P.v i)) /
+        algebraMap PS KK (tl (P.e i) * tl (-P.e (i - 1))) := by
+  rw [show algebraMap PS KK _ = _ from (fInt.val_of_good P.momInt_indR_carrier).symm,
+    fInt.val_brion P.indR_carrier_eq (fun i => ⟨[-P.e (i - 1), P.e i], …⟩) …]
+  exact Finset.sum_congr rfl fun i _ => P.fInt_cone i
+\end{verbatim}
+
+Note that \lc{P : Polygon ℝ n} here: the general \lc{Polygon} structure is used over ℝ, and a rational polygon is viewed as a real one by the definition
+
+\begin{verbatim}
+def Polygon.toReal {n : ℕ} [NeZero n] (P : Polygon ℚ n) : Polygon ℝ n where
+  v i := castR (P.v i)
+  three_le := P.three_le
+  convex i j h1 h2 := by
+    rw [← castR_sub, ← castR_sub, det_castR]
+    exact_mod_cast P.convex i j h1 h2
+\end{verbatim}
+
+The last line carries the convexity inequality through the cast \lc{ℚ → ℝ} using \lc{exact\_mod\_cast}. This is the payoff of the generality chosen in Tour 1.
+
+\section{\texorpdfstring{Tour 9. Assembling the exponential Euler--Maclaurin formula (\lc{ExpEM.lean})}{Tour 9. Assembling the exponential Euler--Maclaurin formula (ExpEM.lean)}}\label{tour-9.-assembling-the-exponential-eulermaclaurin-formula-expem.lean}
+
+The file has three steps: a third \lc{DiffVal}, called \lc{epsVal}, which is a second instance of \lc{latVal} (lattice sums with \lc{zᵐ ↦ e\^{}\{t⟨ξ,m⟩\}}), a vertex identity relating a cone\textquotesingle s lattice generating function to \lc{μ}, and a final summation over the vertices.
+
+\subsection{The substitution zᵐ ↦ e\^{}\{t⟨ξ,m⟩\}}\label{the-substitution-zux1d50-etux3bem}
+
+We need a ring homomorphism from the Laurent polynomial ring to \lc{PS}. By the universal property of the monoid algebra, it is determined by the image of the monomials, which must be multiplicative:
+
+\begin{verbatim}
+def expHom : Multiplicative Lat →* PS where
+  toFun m := E (cR (Multiplicative.toAdd m))
+  map_one' := by simp [cR_zero, E_zero]
+  map_mul' x y := by simp [cR_add, E_add]
+
+def epsHom : LP →ₐ[ℚ] PS := AddMonoidAlgebra.lift ℚ PS Lat expHom
+\end{verbatim}
+
+The lattice \lc{Lat} is written additively, but \lc{z\^{}\{m+m'\} = z\^{}m z\^{}\{m'\}} is a \emph{multiplicative} property, so Mathlib\textquotesingle s \lc{Multiplicative} wrapper regards the same group as a multiplicative one; \lc{→*} is the type of monoid homomorphisms (a function with proofs \lc{map\_one'}, \lc{map\_mul'}). \lc{AddMonoidAlgebra.lift} is the universal property: a monoid homomorphism \lc{Multiplicative G →* B} extends uniquely to an algebra homomorphism \lc{AddMonoidAlgebra k G →ₐ{[}k{]} B}. The two proofs \lc{map\_one'}, \lc{map\_mul'} are one \lc{simp} each, with the lemmas \lc{E\_add : E (m + m') = E m * E m'} and \lc{E\_zero : E 0 = 1} (those say that \lc{e\^{}\{t⟨ξ,·⟩\}} is a homomorphism). Then
+
+\begin{verbatim}
+def epsVal : DiffVal Lat ℚ KK :=
+  latVal ((algebraMap PS KK).comp epsHom.toRingHom) fun v hv => by …
+\end{verbatim}
+
+is a \lc{DiffVal}, from the same \lc{latVal} as \lc{genFun}, with a different \lc{φ}, and \lc{brion\_val} gives, immediately, a version of Brion\textquotesingle s theorem in \lc{KK} (\lc{brion\_KK}). The \emph{only} work specific to this instance is checking that \lc{φ(1 − zᵛ) = 1 − E(v) ≠ 0} for \lc{v ≠ 0}, which is \lc{one\_sub\_E\_ne\_zero}: the coefficient of \lc{t¹} in \lc{1 − E(v)} is \lc{−⟨ξ,v⟩ ≠ 0} (\lc{linG\_ne\_zero}).
+
+\subsection{The vertex identity}\label{the-vertex-identity}
+
+The vertex function was defined in Tour 7 through \lc{Ψ}, so that the identity "\lc{S(Cᵢ) = e\^{}\{⟨ξ,vᵢ⟩\}μ\_\{vᵢ\} + …}" is now to be \emph{derived}. First we turn the existence theorem into a function, and record the equation that defines it:
+
+\begin{verbatim}
+def muV (i : ZMod n) : PS := Classical.choose (P.mu_vertex_analytic cm i)
+
+lemma Psi_eq_muV (i : ZMod n) :
+    P.Psi cm linG i = tl (P.aR i) * tl (P.bR i) * P.muV cm i
+\end{verbatim}
+
+(\lc{tl m = t⟨ξ,m⟩}.) The identity in \lc{PS} with denominators cleared is \lc{vertex\_PS}:
+
+\begin{verbatim}
+lemma vertex_PS (i : ZMod n) :
+    (∑ x ∈ (P.finSupp_indL i).toFinset, E (cR x)) * (tl (P.aR i) * tl (P.bR i)) =
+      ((1 - E (P.bR i)) * (1 - E (P.aR i))) *
+        (E (castR (P.v i)) * (tl (P.aR i) * tl (P.bR i) * P.muV cm i +
+          PowerSeries.C (MvPolynomial.C (P.Dz i : ℝ)) - tl (P.bR i) * P.muEG cm i -
+          tl (P.aR i) * P.muEG cm (i - 1))) := by
+  have hΨ := P.Psi_eq_muV cm i
+  rw [Psi, P.box_sum_E] at hΨ
+  set N := ∑ x ∈ (P.finSupp_indL i).toFinset, E (cR x)
+  have hTa := Td_E_sub_one (P.aR i)
+  have hTb := Td_E_sub_one (P.bR i)
+  have hE := E_mul_E_neg (castR (P.v i))
+  set Ta := lscale (linG (P.aR i)) Td
+  set Tb := lscale (linG (P.bR i)) Td
+  …
+  linear_combination ((1 - Eb) * (1 - Ea) * Ev) * hΨ -
+    N * (tb + (Tb * (Eb - 1) - tb)) * (1 + (Ev * Em - 1)) * hTa -
+    N * ta * (1 + (Ev * Em - 1)) * hTb - N * ta * tb * hE
+\end{verbatim}
+
+The \lc{set …} lines give short names to big subexpressions (\lc{Ta}, \lc{Tb}, \lc{Ea}, \lc{Eb}, \lc{Ev}, \lc{Em}, \lc{ta}, \lc{tb} for \lc{Td(t⟨ξ,a⟩)}, \ldots) so the final line is readable. The last line is the whole proof: a \textbf{\lc{linear\_combination}} of the three facts \lc{hΨ} (the definition of \lc{Ψ}, with the box sum turned into \lc{E(−v) N}), \lc{hTa}, \lc{hTb} (that \lc{Td(y)(e\^{}y − 1) = y}, the defining property of the Todd series, in two directions) and \lc{hE} (\lc{E(v)E(−v) = 1}), with \emph{polynomial coefficients in the ring \lc{PS}}. Lean checks, by \lc{ring} in the commutative ring \lc{PS}, that goal\textquotesingle s left minus right equals the stated combination of the hypotheses\textquotesingle{} left-minus-right. The coefficients must be found by hand or with a computer algebra system, which is the main cost; but the \emph{checking} is automatic and fast, and there is no need to see how every term of an expression with seven variables cancels. When a proof of this kind is stable, a Lean reader does not try to "read" the coefficients; they read the statement of the identity, and trust the check.
+
+Then \lc{vertex\_KK} divides: it restates the identity in \lc{KK} as
+
+\lc{S(Cᵢ) = e\^{}\{⟨ξ,vᵢ⟩\}μ\_\{vᵢ\} + D·E(vᵢ)/(t⟨ξ,a⟩ t⟨ξ,b⟩) − E(vᵢ)μ\_\{eᵢ\}/t⟨ξ,a⟩ − E(vᵢ)μ\_\{eᵢ₋₁\}/t⟨ξ,b⟩},
+
+using \lc{div\_eq\_div\_of\_mul} (cross-multiplication in \lc{KK}) and a field-algebra lemma \lc{vertex\_field} (\lc{subst h; field\_simp}) isolating the divisions in one place.
+
+\subsection{Summing over vertices}\label{summing-over-vertices}
+
+\begin{verbatim}
+theorem exp_EM :
+    ∑ x ∈ P.finSupp_ind_carrier.toFinset, E (cR x) =
+      mom (indR P.toReal.carrier) + ∑ i, P.muEG cm i * P.Me i +
+        ∑ i, E (P.toReal.v i) * P.muV cm i := by
+  apply IsFractionRing.injective PS KK
+  rw [P.brion_KK, map_add, map_add, map_sum, map_sum, P.toReal.mom_brion]
+  simp only [P.vertex_KK cm, sum_add_distrib, sum_sub_distrib]
+  …
+\end{verbatim}
+
+It is an identity in \lc{PS} (the left side is \lc{Σ\_\{x∈P∩ℤ²\} e\^{}\{t⟨ξ,x⟩\}}, a finite sum of series, and the middle term is the integral \lc{∫\_P e\^{}\{t⟨ξ,x⟩\}}). \lc{apply IsFractionRing.injective PS KK} reduces it to the same identity in the larger field \lc{KK}, since \lc{PS → KK} is injective. There the left side is rewritten with the discrete Brion theorem (\lc{brion\_KK}) as a sum over vertices, each term \lc{S(Cᵢ)} is expanded by \lc{vertex\_KK} into its four parts, and the integral side is rewritten with \lc{mom\_brion} as \lc{Σ D·E(vᵢ)/(…)}. After that it is accounting: the \lc{D E / (t t)} terms match those of \lc{mom\_brion} (\lc{hcone}); the vertex terms are the \lc{Σ E(vᵢ)μ\_\{vᵢ\}} of the right side; and the edge terms
+
+\lc{Σᵢ {[}E(vᵢ₊₁) − E(vᵢ){]} μ\_\{eᵢ\} / t⟨ξ,aᵢ⟩}
+
+are handled in two steps. First, the shift \lc{sum\_shift} converts the term of the type \lc{E(vᵢ) μ\_\{eᵢ₋₁\}/t⟨ξ,bᵢ⟩} (with \lc{bᵢ = −aᵢ₋₁}) into \lc{−E(vᵢ₊₁)μ\_\{eᵢ\}/t⟨ξ,aᵢ⟩} (\lc{hshift}). Second, \lc{Me\_mul\_tl} says \lc{M(eᵢ) · t⟨ξ,aᵢ⟩ = E(vᵢ₊₁) − E(vᵢ)}: the exponential integral along an edge, times the derivative, equals the difference of the endpoint values (fundamental theorem of calculus, proved algebraically by \lc{E\_sub\_one}). Together they give \lc{Σ μ\_\{eᵢ\} M(eᵢ)}. Each step is a short \lc{have} followed by \lc{rw} and \lc{ring}, and the file ends by assembling them with \lc{ring}. This is the last place a large algebraic argument happens.
+
+\section{\texorpdfstring{Tour 10. From exponentials to polynomials: local Euler--Maclaurin (\lc{EM.lean})}{Tour 10. From exponentials to polynomials: local Euler--Maclaurin (EM.lean)}}\label{tour-10.-from-exponentials-to-polynomials-local-eulermaclaurin-em.lean}
+
+So far everything was about the exponential \lc{e\^{}\{t⟨ξ,x⟩\}}. The final statement is for \emph{every polynomial} \lc{h}. The passage is by linearity: exponentials span polynomials once we expand in \lc{t}. Here are the objects.
+
+\subsection{Differential operators with a series as symbol}\label{differential-operators-with-a-series-as-symbol}
+
+\begin{verbatim}
+/-- `∂/∂xᵢ` as a linear map. -/
+def pdi (i : Fin 2) : A →ₗ[ℝ] A := (MvPolynomial.pderiv i : Derivation ℝ A A)
+
+/-- `∂^α = ∂₀^{α₀} ∂₁^{α₁}`. -/
+def pdL (α : Fin 2 →₀ ℕ) : A →ₗ[ℝ] A := pdi 0 ^ (α 0) * pdi 1 ^ (α 1)
+
+def DopN (N : ℕ) (F : PS) : A →ₗ[ℝ] A :=
+  ∑ k ∈ range (N + 1), ∑ α ∈ (coeff k F).support, (coeff k F).coeff α • pdL α
+
+def Dop (F : PS) (h : A) : A := DopN h.totalDegree F h
+\end{verbatim}
+
+\lc{A →ₗ{[}ℝ{]} A} is the type of ℝ-linear maps (\lc{→ₗ}), a structure bundling a function with additivity and homogeneity proofs; \lc{MvPolynomial.pderiv i} is a \emph{derivation} (a linear map satisfying Leibniz), which we coerce to a linear map. In \lc{pdL}, \lc{*} between linear maps is \emph{composition} and \lc{\^{}} iterates it. \lc{Fin 2 →₀ ℕ} (\lc{Finsupp}) is a finitely supported function, i.e. a multi-index \lc{α = (α₀,α₁)}; \lc{(coeff k F)} is the degree-\lc{k} part of \lc{F}, a polynomial in \lc{A}, and \lc{.support} is the finite set of multi-indices at which that polynomial has nonzero coefficient, so \lc{DopN N F} is literally the differential operator \lc{Σ\_\{k≤N\} Σ\_α F\_α ∂\^{}α} of the paper. \lc{•} is scalar multiplication. Why truncate? A series \lc{F} has infinitely many terms, but a polynomial \lc{h} is killed by the derivatives of order above its degree, so only \lc{N = deg h} terms matter; \lc{Dop} makes this choice (\lc{h.totalDegree} is the maximal degree of a monomial). Truncation keeps everything a finite sum, and so total, with no convergence discussion.
+
+\subsection{The defect functional}\label{the-defect-functional}
+
+The three-term formula is expressed as a real number, which should be zero for polynomials of degree at most \lc{N}:
+
+\begin{verbatim}
+def Lfun (N : ℕ) (h : A) : ℝ :=
+  ∑ x ∈ P.latPts, MvPolynomial.eval (pt (cR x)) h -
+    (∫ y in P.toReal.carrier, MvPolynomial.eval (pt y) h) -
+    ∑ i, P.len i * (∫ s in (0 : ℝ)..1,
+      MvPolynomial.eval (pt (P.toReal.v i + s • P.toReal.e i)) (DopN N (P.muEG cm i) h)) -
+    ∑ i, MvPolynomial.eval (pt (P.toReal.v i)) (DopN N (P.muV cm i) h)
+\end{verbatim}
+
+\lc{MvPolynomial.eval (pt y) h} evaluates the polynomial \lc{h} at the point \lc{y : ℝ×ℝ} (\lc{pt} turns a pair into a function \lc{Fin 2 → ℝ}). So \lc{Lfun} takes the polynomial, evaluates it on all lattice points, subtracts the area integral, the edge integrals and the vertex terms. The paper\textquotesingle s theorem says exactly \lc{Lfun N h = 0} once \lc{N ≥ deg h}. Making the defect a \emph{function} of \lc{h} is the trick: \lc{Lfun} is \textbf{linear in \lc{h}} (\lc{Lfun\_add}, \lc{Lfun\_smul}, \lc{Lfun\_sum}, each proved by \lc{simp} with the linearity of sums and integrals) and to show it vanishes on all polynomials of degree \lc{≤ N} it suffices to show it for a spanning set. The statement uses \lc{N} as a separate parameter rather than \lc{h.totalDegree} precisely so that linearity holds (the degree of a sum is not the sum of degrees).
+
+The starting point is the exponential formula \lc{exp\_EM} from Tour 9, which holds as an identity in \lc{PS}, i.e. for every power of \lc{t}. Taking the coefficient of \lc{t\^{}d} at \lc{ξ = η} gives:
+
+\begin{verbatim}
+theorem Lfun_linG_pow {N d : ℕ} (hd : d ≤ N) (η : ℝ × ℝ) : P.Lfun cm N (linG η ^ d) = 0
+\end{verbatim}
+
+That is, the formula holds for the powers \lc{⟨η,x⟩\^{}d} of a linear form. (The lemma \lc{eval\_DopN\_linG\_pow} is the place where the differential operator appears: \lc{∂\^{}α ⟨η,x⟩\^{}d = d!/(d−|α|)! η\^{}α ⟨η,x⟩\^{}\{d−|α|\}}, which is \lc{pdL\_linG\_pow} (built from \lc{pdi\_pow\_linG\_pow}); summed over \lc{α} with the coefficients of \lc{μ}, this reproduces the coefficient of \lc{t\^{}d} in \lc{μ(tξ)e\^{}\{t⟨ξ,x⟩\}} evaluated at \lc{ξ=η}.)
+
+\subsection{The binary-form argument}\label{the-binary-form-argument}
+
+Powers of linear forms \lc{⟨η,x⟩\^{}d} with varying \lc{η} span the homogeneous polynomials of degree \lc{d}, but this needs a proof, and here it is, by hand, in the monomial basis:
+
+\begin{verbatim}
+theorem Lfun_monomial {N d j : ℕ} (hd : d ≤ N) (hj : j ≤ d) :
+    P.Lfun cm N (MvPolynomial.X 0 ^ j * MvPolynomial.X 1 ^ (d - j)) = 0 := by
+  set ℓ : ℕ → ℝ := fun m => P.Lfun cm N (MvPolynomial.X 0 ^ m * MvPolynomial.X 1 ^ (d - m))
+  set Q : A := ∑ m ∈ range (d + 1),
+    MvPolynomial.C ((d.choose m : ℝ) * ℓ m) * (MvPolynomial.X 0 ^ m * MvPolynomial.X 1 ^ (d - m))
+  have hQ : Q = 0 := by
+    apply MvPolynomial.funext
+    intro x
+    have hx : x = pt (x 0, x 1) := by ext i; fin_cases i <;> rfl
+    have := P.Lfun_linG_pow cm hd (x 0, x 1)
+    rw [linG_pow_expand, P.Lfun_sum] at this
+    rw [map_zero, hx]
+    simp only [Q, map_sum, map_mul, MvPolynomial.eval_C, map_pow, MvPolynomial.eval_X]
+    rw [← this]
+    refine sum_congr rfl fun m _ => ?_
+    simp [pt, ℓ]; ring
+  have hcoeff := congrArg (fun p : A => p.coeff (mexp j (d - j))) hQ
+  simp only [Q, MvPolynomial.coeff_sum, …] at hcoeff
+  rw [sum_eq_single j] at hcoeff
+  …
+\end{verbatim}
+
+The idea: \lc{⟨η,x⟩\^{}d = Σ\_m C(d,m) η₀\^{}m η₁\^{}\{d−m\} x₀\^{}m x₁\^{}\{d−m\}} (\lc{linG\_pow\_expand}). Apply the linear functional \lc{Lfun}: since \lc{Lfun(⟨η,·⟩\^{}d) = 0} for all \lc{η}, the polynomial \lc{Q(η) = Σ\_m C(d,m) ℓ(m) η₀\^{}m η₁\^{}\{d−m\}} in the variables \lc{η} vanishes at every point, hence is the zero polynomial, hence each coefficient \lc{C(d,j)ℓ(j)} vanishes, so \lc{ℓ(j) = 0}. Reading the Lean: \lc{set} introduces names \lc{ℓ}, \lc{Q} for the pieces. \lc{MvPolynomial.funext} (Tour 8) turns "\lc{Q} is the zero polynomial" into "\lc{Q(x) = 0} for every \lc{x}", for which the hypothesis \lc{Lfun\_linG\_pow} at \lc{η = (x 0, x 1)} is what is needed. \lc{rw {[}← this{]}} rewrites the goal\textquotesingle s \lc{0} into the expression and then \lc{sum\_congr rfl} compares the two sums term by term. Finally \lc{congrArg (fun p => p.coeff (mexp j (d-j)))} extracts one coefficient from \lc{hQ}: the sum has one nonzero term, which \lc{sum\_eq\_single j} isolates, and the other terms are zero since \lc{mexp\_inj} says that distinct \lc{m} give distinct monomials. \lc{exact\_mod\_cast (Nat.choose\_pos hj).ne'} shows \lc{C(d,j) ≠ 0} as a real number from the natural-number fact, and \lc{mul\_eq\_zero.mp … .resolve\_left} removes the nonzero factor.
+
+This is a typical piece of \emph{real} Lean: the idea is two lines of mathematics, and the proof needs ten steps of bookkeeping that map indices, coefficients and coercions between three worlds (\lc{ℕ}, \lc{ℝ}, \lc{A}).
+
+\subsection{Conclusion}\label{conclusion}
+
+\begin{verbatim}
+theorem Lfun_eq_zero {N : ℕ} {h : A} (hN : h.totalDegree ≤ N) : P.Lfun cm N h = 0 := by
+  have hsum : h = ∑ β ∈ h.support, h.coeff β • (MvPolynomial.X 0 ^ β 0 * MvPolynomial.X 1 ^ (β 0 + β 1 - β 0) : A) := by
+    conv_lhs => rw [MvPolynomial.as_sum h]
+    …
+  rw [hsum, P.Lfun_sum]
+  refine sum_eq_zero fun β hβ => ?_
+  …
+  rw [P.Lfun_monomial cm hdeg (by omega), mul_zero]
+
+theorem local_EM (h : A) :
+    ∑ x ∈ P.latPts, MvPolynomial.eval (pt (cR x)) h =
+      (∫ y in P.toReal.carrier, MvPolynomial.eval (pt y) h) +
+      ∑ i, P.len i * (∫ s in (0 : ℝ)..1,
+        MvPolynomial.eval (pt (P.toReal.v i + s • P.toReal.e i)) (Dop (P.muEG cm i) h)) +
+      ∑ i, MvPolynomial.eval (pt (P.toReal.v i)) (Dop (P.muV cm i) h) := by
+  have := P.Lfun_eq_zero cm (le_refl h.totalDegree)
+  simp only [Lfun, Dop] at this ⊢
+  linarith
+\end{verbatim}
+
+\lc{MvPolynomial.as\_sum h} writes \lc{h} as the sum of its monomials \lc{Σ\_\{β∈support\} coeff\_β • monomial β}; \lc{conv\_lhs => rw {[}…{]}} rewrites only the left side of the equation (without \lc{conv}, \lc{rw} would also rewrite occurrences of \lc{h} inside the right side, in an infinite regress). By linearity (\lc{Lfun\_sum}) the defect is a sum of defects of monomials, each zero by \lc{Lfun\_monomial}; \lc{omega} supplies the degree inequalities, e.g. \lc{β₀+β₁ ≤ N}, from \lc{le\_totalDegree} (a monomial in the support has degree \lc{≤} the total degree). \lc{local\_EM} is then \textbf{three lines}: \lc{Lfun h = 0} for \lc{N = deg h}, unfold the definitions, and \lc{linarith} rearranges \lc{a − b − c − d = 0} to \lc{a = b + c + d}. Because the theorem is stated through the same expressions as \lc{Lfun}, the final unfolding is syntactic. Observe how the architecture pays off here: the final theorem, of the greatest mathematical interest, is the easiest line of the whole file; the work was in choosing definitions so that it would be.
+
+\section{\texorpdfstring{Tour 11. Pick\textquotesingle s theorem (\lc{Pick.lean}, \lc{Boundary.lean})}{Tour 11. Pick\textquotesingle s theorem (Pick.lean, Boundary.lean)}}\label{tour-11.-picks-theorem-pick.lean-boundary.lean}
+
+Pick\textquotesingle s theorem is the corollary of \lc{local\_EM} with \lc{h = 1} and any complement map (\lc{pick\_of\_cm}); the theorem \lc{pick} uses the standard one (\lc{stdCM}, built from the standard scalar product on ℝ²), for a \emph{lattice} polygon (\lc{IsLattice}: every vertex is an integer point). For \lc{h = 1}, Euler--Maclaurin says \lc{\#(P∩ℤ²) = Area(P) + Σ ℓᵢ μ\_\{eᵢ\}(0) + Σ μ\_v(0)}, where \lc{μ(0)} denotes the constant term of the series \lc{μ}. What remains is the computation of those constant terms, which is integer geometry and algebra in \lc{KK}. There are two ideas: (i) for a lattice vertex, \lc{μ\_v} is an explicit function \lc{muK a b} of the two primitive edge vectors, which behaves additively under subdivision of cones; (ii) the vertex terms add up to \lc{Σ μ\_v = 1} (\lc{sum\_muV}).
+
+\subsection{\texorpdfstring{Integer geometry with \lc{omega} and \lc{nlinarith}}{Integer geometry with omega and nlinarith}}\label{integer-geometry-with-omega-and-nlinarith}
+
+The file begins with a page of identities on integer determinants. For vectors in \lc{ℤ×ℤ} write \lc{detZ a b = a₁b₂ − a₂b₁}:
+
+\begin{verbatim}
+lemma detZ_plucker (a b c x : Lat) :
+    detZ a x * detZ c b = detZ a c * detZ x b + detZ a b * detZ c x := by simp [detZ]; ring
+\end{verbatim}
+
+(\lc{Lat} is the project\textquotesingle s name for \lc{ℤ × ℤ}; \lc{simp {[}detZ{]}} unfolds the determinants and \lc{ring} proves the resulting polynomial identity in eight integer variables.) The indicator of the cone spanned by \lc{a, b} is a function \lc{coneF a b : Lat → ℚ}, defined by an \lc{if}, and \lc{coneF\_subdiv} says that for a primitive \lc{c} strictly between \lc{a} and \lc{b}, \lc{coneF a b = coneF a c + coneF c b − rayF c} (the ray is counted twice). Its proof opens with
+
+\begin{verbatim}
+  funext x
+  simp only [Pi.add_apply, Pi.sub_apply, coneF, rayF]
+  have hpl := detZ_plucker a b c x
+  …
+\end{verbatim}
+
+and continues by case analysis on the sign of \lc{r = detZ x c} (with \lc{p = detZ x b}, \lc{q = detZ a x} and \lc{r} all named with \lc{set}; \lc{rcases lt\_trichotomy r 0} gives the cases \lc{r < 0}, \lc{r = 0}, \lc{r > 0}), where \lc{detZ\_plucker} supplies the one needed relation between the determinants, \lc{mem\_ray\_iff} describes the ray in the case \lc{r = 0}, and \lc{omega}/\lc{nlinarith} settle each case. (The 25 lines of cases are omitted here.)
+
+\subsection{The constant term as a function of the edges}\label{the-constant-term-as-a-function-of-the-edges}
+
+For a lattice vertex whose edges have primitive directions \lc{a}, \lc{b}, the series \lc{μ} is given by an explicit formula (the docstring in the source: \lc{S(K) = μ(K) + φ(a) I(ℕa) + φ(−b) I(ℕb) + I(K)}, solved for \lc{μ}):
+
+\begin{verbatim}
+def muK (a b : Lat) : KK :=
+  SK a b + algebraMap PS KK (phiS cm a) / lK a + algebraMap PS KK (phiS cm (-b)) / lK b -
+    algebraMap PS KK (PowerSeries.C (MvPolynomial.C (detZ a b : ℝ))) / (lK a * lK b)
+\end{verbatim}
+
+where \lc{SK a b : KK} is the lattice-point generating function of the cone, \lc{phiS} a correction series coming from the complement map, \lc{lK c} the linear form \lc{t⟨ξ,c⟩} viewed in \lc{KK}, and \lc{detZ a b} the integer determinant. This lives in \lc{KK}, because of the divisions. \lc{muK\_subdiv} says that \lc{muK} is additive under subdivision of a cone along \lc{c}, up to the explicit term \lc{B₀(⟨ξ,c⟩)} (\lc{betaS c}). Its proof combines three facts: \lc{SK\_subdiv}, obtained by applying \lc{epsVal} to \lc{coneF\_subdiv} (the line \lc{have h := congrArg epsVal.val (coneF\_subdiv hc hab hac hcb)}); the edge identity \lc{φ(c) + φ(−c) = 1} (\lc{phiS\_pair}); and the integral identity \lc{det(a,b)⟨ξ,c⟩ = det(c,b)⟨ξ,a⟩ + det(a,c)⟨ξ,b⟩} (\lc{lK\_cramer}). The field-algebra lemma \lc{S\_field} (\lc{field\_simp; ring}) puts them together. \lc{four\_case} evaluates \lc{muK} in terms of the signs of \lc{det(·, d)} for an auxiliary direction \lc{d}, giving a formula which telescopes around the polygon.
+
+The bridge theorem \lc{muV\_eq\_muK} says that the abstractly defined \lc{muV} (a \lc{Classical.choose} from Tour 9) equals the explicit \lc{muK}, for a lattice polygon. A statement about a \lc{Classical.choose} cannot be proved by unfolding, since \lc{choose} is opaque, but only through the characterising property \lc{choose\_spec}, here \lc{Psi\_eq\_muV : Ψ = t\_a t\_b μ}. The proof uses its consequence \lc{vertex\_KK} (Tour 9), which expresses the cone\textquotesingle s generating function through \lc{muV}. At a lattice vertex \lc{vᵢ = w}, the box of the cone is the box at the origin translated by \lc{w} (\lc{sum\_boxL\_eq}), \lc{τ = 0}, and the edge functions are the \lc{phiS} of the primitive edge vectors (\lc{muEG\_eq}, using \lc{line\_invariant}); dividing by the nonzero factor \lc{E(w)} in the field \lc{KK} (\lc{bridge\_field}) then leaves exactly the formula for \lc{muK}. To identify an object chosen by \lc{Classical.choose}, use the specification it satisfies and compare with a candidate.
+
+\subsection{\texorpdfstring{The main identity \lc{Σ μ\_v = 1}}{The main identity Σ μ\_v = 1}}\label{the-main-identity-ux3c3-ux3bc_v-1}
+
+The identity \lc{Σ μ\_v = 1} (\lc{sum\_muV}, \lc{hP : P.IsLattice}) is proved after fixing a direction \lc{d} with \lc{detZ (P.pu i) d ≠ 0} for all edges (\lc{exists\_dir}). \lc{muV\_eq\_muK} and \lc{four\_case} rewrite each vertex term as \lc{(G(uᵢ) − G(uᵢ₋₁)) + {[}correction depending on signs{]}}; the first part telescopes to zero around the cycle (\lc{sum\_shift}, i.e. reindexing a sum over \lc{ZMod n} by \lc{i ↦ i−1}, which is an \lc{Equiv}), and the corrections count the number of sign changes of \lc{detZ (P.pu i) d} around the polygon, which is exactly one for a convex polygon (\lc{switch\_count}, with the sign pattern analysed on the rational numbers \lc{m i = det(eᵢ, d)}). This is where the cyclic indexing \lc{ZMod n} pays off: \lc{i+1} and \lc{i−1} always exist, and \lc{Σ (f(i) − f(i−1)) = 0} needs no boundary case.
+
+\begin{verbatim}
+  by_cases h1 : detZ (P.pu i) d < 0 <;> by_cases h2 : detZ (P.pu (i - 1)) d < 0 <;>
+    simp only [h1, h2, …]
+\end{verbatim}
+
+The last step of \lc{sum\_muV} (in full in the source) splits into four cases by two \lc{by\_cases}; \lc{<;>} runs the next tactic on all the goals produced, so the four goals are treated uniformly. This is the \textbf{brute-force} style of Lean: decompose into finitely many cases, run a simplifier or decision procedure (\lc{omega}, \lc{nlinarith}, \lc{simp}) on each. It replaces geometric arguments of the type "which sector does the point lie in", and the machine checks for forgotten cases for you.
+
+\subsection{Pick itself}\label{pick-itself}
+
+The final assembly is short. \lc{cornerSum} is \lc{Σ (coeff 0 (muV i)).coeff 0}, the sum of the constant terms; \lc{cornerSum\_eq} extracts it from \lc{local\_EM} at \lc{h = 1}, \lc{Dop\_one : Dop F 1 = C ((coeff 0 F).coeff 0)} says that only the order-0 term of the operator acts on constants, and \lc{cornerSum\_lattice} gives \lc{cornerSum = 1} from \lc{sum\_muV}. The edge terms contribute \lc{Σ ℓᵢ · (1/2)} (\lc{coeff\_zero\_Bser\_zero}), after the lattice-vertex hypothesis kills an extra term \lc{tau}:
+
+\begin{verbatim}
+theorem pick_of_cm (cm : ComplementMap) (hP : P.IsLattice) :
+    (P.latPts.card : ℝ) = (∫ _ in P.toReal.carrier, (1 : ℝ)) + (1 / 2) * ∑ i, P.len i + 1 := by
+  have h := P.cornerSum_eq cm
+  rw [cornerSum_lattice cm hP] at h
+  simp only [P.tau_eq_zero hP, coeff_zero_Bser_zero] at h
+  rw [Finset.mul_sum]
+  linarith […]
+
+theorem pick (hP : P.IsLattice) : … := pick_of_cm stdCM hP
+\end{verbatim}
+
+The edge length \lc{len i = 1/rq i} is the \emph{lattice length}; in \lc{Boundary.lean} the number of boundary lattice points is shown to be \lc{Σ ℓᵢ} by the half-open-edge trick (\lc{halfEdge\_unique}, \lc{halfEdge\_cover}): each boundary lattice point lies on exactly one half-open edge \lc{{[}vᵢ, vᵢ₊₁)}. That gives, in the form of \lc{pick\_boundary},
+
+\lc{\#(P∩ℤ²) = Area + B/2 + 1}, i.e. \lc{Area = I + B/2 − 1},
+
+with \lc{I} interior and \lc{B} boundary points (\lc{pick\_boundary}). In Lean, Area is the integral of \lc{1} over \lc{P.toReal.carrier}, the polygon viewed in ℝ². The proof is not the textbook triangulation argument: it is read off from the machinery of the previous tours. The point of the exercise is not Pick\textquotesingle s theorem itself, but that the machine is strong enough for the \emph{local} formula: Pick is the first consequence.
+
+\section{\texorpdfstring{Tour 12. The complement map and a concrete example (\lc{Complement.lean}, \lc{Example.lean})}{Tour 12. The complement map and a concrete example (Complement.lean, Example.lean)}}\label{tour-12.-the-complement-map-and-a-concrete-example-complement.lean-example.lean}
+
+Two short files, chosen for two last techniques: \emph{structures that carry hypotheses} and \emph{computation by the kernel}.
+
+\subsection{A choice, packaged as a structure}\label{a-choice-packaged-as-a-structure}
+
+The Euler--Maclaurin formula depends on a choice (a complement to each rational line). Instead of fixing it, the project makes it a parameter, \lc{cm : ComplementMap}, which is why \lc{cm} is an argument of nearly every statement in Tours 7--11.
+
+\begin{verbatim}
+structure ComplementMap where
+  c : ℚ × ℚ → ℚ × ℚ
+  transverse : ∀ u, u ≠ 0 → det u (c u) ≠ 0
+  line_invariant : ∀ u (t : ℚ), u ≠ 0 → t ≠ 0 → ∃ s : ℚ, s ≠ 0 ∧ c (t • u) = s • c u
+\end{verbatim}
+
+The same pattern as \lc{Polygon} (Tour 1): the first field is data (the function \lc{c}), the others are \emph{proofs about it}. Giving an element of this type means giving a function and proving both properties; using one gives access to \lc{cm.c}, \lc{cm.transverse}, \lc{cm.line\_invariant}. Since \lc{Prop} fields are proof-irrelevant, two complement maps with the same \lc{c} are equal.
+
+The standard example is the orthogonal complement for a scalar product, and the proofs that it satisfies the two properties:
+
+\begin{verbatim}
+def ComplementMap.ofScalarProduct (Q : ScalarProduct) : ComplementMap where
+  c u := (-(Q.q₁₂ * u.1 + Q.q₂₂ * u.2), Q.q₁₁ * u.1 + Q.q₁₂ * u.2)
+  transverse u hu := by
+    have h := Q.pos_def u hu
+    unfold det
+    intro h'
+    nlinarith
+  line_invariant u t _ ht := ⟨t, ht, by
+    refine Prod.ext ?_ ?_ <;> simp only [Prod.smul_fst, Prod.smul_snd, smul_eq_mul] <;> ring⟩
+\end{verbatim}
+
+\lc{where} fills in the fields by name; \lc{transverse u hu := by …} is a field defined by a tactic proof, taking \lc{u} and \lc{hu : u ≠ 0} as arguments. The determinant of \lc{u} and \lc{c u} works out to be exactly the quadratic form \lc{Q(u)}, which positive-definiteness says is positive, so assuming it is zero (\lc{intro h'}) contradicts \lc{h}, and \lc{nlinarith} finds the contradiction (after multiplying out, \lc{h} and \lc{h'} mention the same monomials, so the contradiction is linear in them; plain \lc{linarith} would also do). \lc{line\_invariant}: the anonymous constructor \lc{⟨t, ht, proof⟩} provides the scalar \lc{s = t}, the proof \lc{t ≠ 0}, and a proof of the vector equation. That one splits into the two coordinates (\lc{Prod.ext} with \lc{refine … <;>}), unfolds the scalar multiplication, and \lc{ring} finishes. The pattern \emph{construct the object, then discharge the obligations by automation} is the standard way to build structures in Lean. Pick\textquotesingle s theorem uses the instance \lc{stdCM := ComplementMap.ofScalarProduct (… identity matrix …)}.
+
+\subsection{Computing in the kernel}\label{computing-in-the-kernel}
+
+Finally, \lc{Example.lean} checks that the abstract machinery really applies to a concrete polygon, a triangle with weird rational vertices from the paper of Berline and Vergne:
+
+\begin{verbatim}
+def bvTriangle : Polygon ℚ 3 where
+  v := fun i : ZMod 3 =>
+    if i = 0 then (1/3, 1/5) else if i = 1 then (16/3, 1/7) else (37/5, 92/7)
+  three_le := le_rfl
+  convex := by
+    unfold det
+    decide +kernel
+
+example : genFun.val (ind bvTriangle.carrier) = ∑ i, genFun.val (ind (bvTriangle.cone i)) :=
+  bvTriangle.brion
+\end{verbatim}
+
+\lc{ZMod 3} is the integers mod 3, a type with three elements, so \lc{fun i : ZMod 3 => if …} defines the three vertices by cases. The field \lc{convex} demands: for all pairs \lc{i, j} with \lc{j ≠ i} and \lc{j ≠ i + 1}, a determinant inequality between rational numbers. It is a statement about \emph{finitely many specific rationals}, so it can be decided by computation: \lc{decide} asks Lean to evaluate the statement as a Boolean, and the \lc{+kernel} option tells it to do the evaluation in the trusted kernel (fast) instead of the elaborator. This is a \textbf{proof by computation}; the statement is not simplified symbolically, it is just run. The \lc{example} then shows that the general Brion theorem (\lc{Polygon.brion}) applies: the hypotheses are met, so the generating function of the triangle is the sum over the vertex cones. An \lc{example} is an anonymous theorem: it is checked, not named. It confirms that the definitions are not vacuous (a \lc{Polygon} really exists) and that the statement type-checks for a specific input, a small test that matters in formalization, since a theorem can be proved in vain about hypotheses that can never be met.
+
+\section{\texorpdfstring{Tour 13. A closed formula at a unimodular vertex (\lc{Unimodular.lean})}{Tour 13. A closed formula at a unimodular vertex (Unimodular.lean)}}\label{tour-13.-a-closed-formula-at-a-unimodular-vertex-unimodular.lean}
+
+The vertex functions \lc{μ\_v} were defined in Tour 9 with \lc{Classical.choose}: Lean knows that they exist and which identity they satisfy, but not what they are. At a vertex whose tangent cone is \emph{unimodular}, Berline and Vergne write \lc{μ\_v} down explicitly. Here the two primitive edge vectors \lc{a = uᵢ} and \lc{b = −uᵢ₋₁} satisfy \lc{det(a, b) = 1}, so they form a basis of \lc{ℤ²}. This last file proves their formula. It is a good file to read last: it introduces almost nothing new and reuses lemmas from nearly every earlier tour. Its proofs also went wrong in instructive ways on the first attempt, and those failures are worth seeing.
+
+\textbf{The mathematics.} Write the vertex as \lc{v = s₁a + s₂b} and set \lc{τ₁ = ⌈s₁⌉ − s₁}, \lc{τ₂ = ⌈s₂⌉ − s₂} (these are \lc{P.tau (i − 1)} and \lc{P.tau i}), and \lc{y\_c = t⟨ξ,c⟩}. Then
+
+\lc{μ\_v = e\^{}\{τ₁y\_a + τ₂y\_b\} / ((1 − e\^{}\{y\_b\})(1 − e\^{}\{y\_a\})) + μ\_\{eᵢ\}/y\_a + μ\_\{eᵢ₋₁\}/y\_b − 1/(y\_a y\_b)}
+
+(formula (25) in the arXiv version of the paper), and its constant term is
+
+\lc{μ\_v(0) = (½ − τ₁)(½ − τ₂) + (Q(a,b)/Q(a,a))(1/12 − τ₂/2 + τ₂²/2) + (Q(a,b)/Q(b,b))(1/12 − τ₁/2 + τ₁²/2)}
+
+for the complement map of a scalar product \lc{Q} (formula (26)).
+
+\subsection{The box is a single point}\label{the-box-is-a-single-point}
+
+For a unimodular cone, the primitive box of Tour 5 contains exactly one lattice point, \lc{⌈s₁⌉a + ⌈s₂⌉b}:
+
+\begin{verbatim}
+/-- The unique lattice point of the primitive box: `⌈s₁⌉ a + ⌈s₂⌉ b`. -/
+def boxPt (i : ZMod n) : Lat := ⌈P.sv (i - 1)⌉ • P.va i + ⌈P.sv i⌉ • P.vb i
+
+lemma boxL_unimodular {i : ZMod n} (hU : P.IsUnimodular i) : P.boxL i = {P.boxPt i} := by
+  …
+  ext x
+  rw [P.mem_boxL, Finset.mem_singleton, Fa, Fb, hD']
+  …
+  have key : ∀ (d : ℤ) (s : ℚ), (0 ≤ (d : ℚ) - s ∧ (d : ℚ) - s < 1) ↔ d = ⌈s⌉ := by
+    intro d s
+    rw [eq_comm, Int.ceil_eq_iff]
+    constructor <;> rintro ⟨h1, h2⟩ <;> constructor <;> linarith
+  rw [key, key]
+  unfold boxPt
+  generalize P.va i = a at hD ⊢
+  generalize P.vb i = b at hD ⊢
+  obtain ⟨a1, a2⟩ := a
+  obtain ⟨b1, b2⟩ := b
+  obtain ⟨x1, x2⟩ := x
+  …
+  constructor
+  · rintro ⟨h2, h1⟩
+    constructor
+    · linear_combination (-x1) * hD + a1 * h1 + b1 * h2
+    · linear_combination (-x2) * hD + a2 * h1 + b2 * h2
+  · rintro ⟨rfl, rfl⟩
+    constructor
+    · linear_combination c2 * hD
+    · linear_combination c1 * hD
+\end{verbatim}
+
+\lc{ext x} turns an equality of finite sets into "\lc{x} is in one iff it is in the other". The box conditions say \lc{0 ≤ d − s < 1} for an integer determinant \lc{d}, and \lc{key} turns this into \lc{d = ⌈s⌉} using Mathlib\textquotesingle s characterisation of the ceiling, \lc{Int.ceil\_eq\_iff}. What is left is the 2×2 Cramer rule: two integer determinants determine \lc{x} when \lc{det(a, b) = 1}.
+
+Two lessons from the first draft of this proof:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{\lc{generalize}, not just \lc{obtain}.} The draft wrote \lc{obtain ⟨a1, a2⟩ := P.va i} directly. That names the two components of a \emph{copy} of \lc{P.va i}, but the goal still mentions \lc{(P.va i).1}, so nothing connects \lc{a1} to the goal. \lc{generalize P.va i = a at hD ⊢} first replaces the expression by a fresh variable \lc{a} everywhere it occurs; after that, splitting \lc{a} into \lc{⟨a1, a2⟩} changes the goal as intended.
+\item
+  \textbf{Reading a failed \lc{linear\_combination}.} When the coefficients are wrong, \lc{linear\_combination} reports the goal that \lc{ring} could not close: the difference between the two sides after subtracting your combination. Here that remainder showed which multiple of \lc{hD} was missing. Adjusting coefficients until the remainder is \lc{0} is a normal way to work.
+\end{itemize}
+
+\subsection{Formula (25)}\label{formula-25}
+
+The vertex identity \lc{vertex\_KK} (Tour 9) already says, in \lc{KK}, that the cone\textquotesingle s lattice generating function is \lc{e\^{}\{⟨ξ,v⟩\}} times the sum of \lc{μ\_v}, the edge terms and the integral term. At a unimodular vertex the box sum on the left has one term, so solving for \lc{μ\_v} gives the formula:
+
+\begin{verbatim}
+theorem muV_unimodular {i : ZMod n} (hU : P.IsUnimodular i) :
+    algebraMap PS KK (P.muV cm i) =
+      algebraMap PS KK (E (P.tau (i - 1) • P.aR i + P.tau i • P.bR i)) /
+          algebraMap PS KK ((1 - E (P.bR i)) * (1 - E (P.aR i))) +
+        algebraMap PS KK (P.muEG cm i) / algebraMap PS KK (tl (P.aR i)) +
+        algebraMap PS KK (P.muEG cm (i - 1)) / algebraMap PS KK (tl (P.bR i)) -
+        1 / (algebraMap PS KK (tl (P.aR i)) * algebraMap PS KK (tl (P.bR i))) := by
+  have h := P.vertex_KK cm i
+  …
+  rw [P.toFinset_indL, boxL_unimodular hU, sum_singleton, cR_boxPt hU, E_add, hC, one_mul] at h
+  simp only [map_mul] at h
+  …
+  simp only [map_mul]
+  apply bridge_field hE
+  rw [one_mul]
+  exact h
+\end{verbatim}
+
+The \lc{rw … at h} chain does all the work: the box is a singleton (\lc{sum\_singleton}), the box point is \lc{v + τ₁a + τ₂b} (\lc{cR\_boxPt}), and \lc{E\_add} splits \lc{e\^{}\{⟨ξ, v + w⟩\}} into \lc{e\^{}\{⟨ξ,v⟩\} e\^{}\{⟨ξ,w⟩\}}. Then \lc{bridge\_field}, the field-algebra lemma from Tour 11, cancels the common factor \lc{e\^{}\{⟨ξ,v⟩\}}.
+
+\textbf{A lesson about \lc{apply}.} The first draft read \lc{have := bridge\_field hE (by rw {[}one\_mul{]}; exact h)}, and it ran out of time (a heartbeat timeout). The lemma has many implicit variables (\lc{m}, \lc{N}, \lc{den}, \ldots) that are only determined by its conclusion. Inside \lc{have}, the proof \lc{by …} is elaborated before Lean knows them, so \lc{rw} and \lc{exact} work on a goal full of unknowns. \lc{apply bridge\_field hE} first matches the lemma\textquotesingle s conclusion against the current goal, which fixes every implicit variable, and leaves the hypothesis as a new, fully concrete goal. When a lemma\textquotesingle s arguments are determined by what it proves, apply it to the goal.
+
+\subsection{Without denominators}\label{without-denominators}
+
+The first term of (25) can be rewritten with the half-line series \lc{B\_τ(y) = e\^{}\{τy\}/(1 − e\^{}y) + 1/y} of Tour 6. In \lc{KK} this is \lc{Bser\_KK}, the general-\lc{τ} version of the identity \lc{B0\_KK} that Pick\textquotesingle s theorem needed only for \lc{τ = 0}. (Here an existing lemma was generalised and the old one became a one-line special case, which is how a library grows.) Substituting gives an identity in \lc{A⟦t⟧} itself, with no fractions:
+
+\begin{verbatim}
+theorem muV_unimodular_PS {i : ZMod n} (hU : P.IsUnimodular i) :
+    tl (P.aR i) * tl (P.bR i) * P.muV cm i =
+      tl (P.aR i) * tl (P.bR i) *
+          (lscale (linG (P.aR i)) (Bser (P.tau (i - 1))) *
+            lscale (linG (P.bR i)) (Bser (P.tau i))) +
+        tl (P.bR i) * (P.muEG cm i - lscale (linG (P.bR i)) (Bser (P.tau i))) +
+        tl (P.aR i) * (P.muEG cm (i - 1) - lscale (linG (P.aR i)) (Bser (P.tau (i - 1)))) := by
+\end{verbatim}
+
+Its proof maps both sides into \lc{KK} (\lc{IsFractionRing.injective}) and calls \lc{unimod\_field}, a statement about eleven variables in an arbitrary field proved by \lc{field\_simp; ring}. Stating the algebra over an abstract field keeps \lc{field\_simp} fast: it sees single letters instead of large expressions in \lc{KK}. \lc{S\_field}, \lc{H\_field} and \lc{bridge\_field} in Tour 11 follow the same pattern.
+
+\subsection{Reading off the constant term}\label{reading-off-the-constant-term}
+
+The edge function \lc{μ\_\{eᵢ\}} is \lc{B\_\{τ₂\}(h\_a)} with \lc{h\_a = ⟨ξ,b⟩ + κ\_a⟨ξ,a⟩} (\lc{muEG\_unimodular}; \lc{kappaA} and \lc{kappaB} are defined from the complement vectors). So the coefficient of \lc{t²} on both sides of the last identity is \lc{⟨ξ,a⟩⟨ξ,b⟩} times something, and cancelling this factor gives \lc{μ\_v(0)}:
+
+\begin{verbatim}
+lemma coeff_two_tl_mul_tl (m m' : ℝ × ℝ) (F : PS) :
+    coeff 2 (tl m * tl m' * F) = linG m * linG m' * coeff 0 F := by
+  rw [mul_assoc]
+  exact (coeff_succ_tl_mul m _ 1).trans (by rw [coeff_succ_tl_mul m' F 0, mul_assoc])
+
+theorem coeff_muV_unimodular {i : ZMod n} (hU : P.IsUnimodular i) :
+    coeff 0 (P.muV cm i) = MvPolynomial.C
+      (coeff 0 (Bser (P.tau (i - 1))) * coeff 0 (Bser (P.tau i)) +
+        P.kappaA cm i * coeff 1 (Bser (P.tau i)) +
+        P.kappaB cm i * coeff 1 (Bser (P.tau (i - 1)))) := by
+  have hPS := muV_unimodular_PS cm hU
+  rw [muEG_unimodular cm hU, muEG_pred_unimodular cm hU] at hPS
+  have h := congrArg (coeff 2) hPS
+  simp only [map_add, map_sub, coeff_two_tl_mul_tl, coeff_two_tl_mul, coeff_zero_mul',
+    coeff_lscale_zero, coeff_lscale_one] at h
+  have hab : linG (P.aR i) * linG (P.bR i) ≠ 0 :=
+    mul_ne_zero (linG_ne_zero (P.aR_ne_zero i)) (linG_ne_zero (P.bR_ne_zero i))
+  apply mul_left_cancel₀ hab
+  simp only [map_add, map_mul]
+  linear_combination h
+\end{verbatim}
+
+\lc{congrArg (coeff 2) hPS} applies "coefficient of \lc{t²}" to both sides of an equation. \lc{apply mul\_left\_cancel₀ hab} reduces \lc{x = y} to \lc{c * x = c * y} for the nonzero \lc{c = ⟨ξ,a⟩⟨ξ,b⟩}, which is allowed because \lc{A} is an integral domain.
+
+Two design points. The theorem keeps the coefficients of \lc{Bser} abstract, so that after \lc{simp only {[}map\_add, map\_mul{]}} pushes the constant embedding \lc{C} inside, \lc{linear\_combination} sees only atoms. A separate theorem, \lc{constCoeff\_muV\_unimodular}, then substitutes their values \lc{B\_τ(0) = ½ − τ} and \lc{B'\_τ(0) = −(τ² − τ + 1/6)/2} (\lc{coeff\_zero\_Bser}, \lc{coeff\_one\_Bser}, computed from Mathlib\textquotesingle s Bernoulli polynomials).
+
+The second point is a lesson about \lc{rw}. The first draft of \lc{coeff\_two\_tl\_mul\_tl} began with \lc{rw {[}show (2 : ℕ) = 1 + 1 from rfl{]}} and failed with "motive is not type correct". \lc{rw} rewrites \emph{every} occurrence of \lc{2}, including the hidden \lc{2} in the type \lc{A = MvPolynomial (Fin 2) ℝ}, and the result does not typecheck. The fix avoids rewriting: \lc{coeff\_succ\_tl\_mul m \_ 1} is a statement about \lc{coeff (1 + 1)}, and \lc{exact} accepts it for \lc{coeff 2} because the two are definitionally equal.
+
+\subsection{The Berline--Vergne complement}\label{the-berlinevergne-complement}
+
+Finally, for the complement map of a scalar product (Tour 12), \lc{κ\_a = −Q(a,b)/Q(a,a)} and \lc{κ\_b = −Q(a,b)/Q(b,b)} (\lc{kappaA\_ofScalarProduct}, \lc{kappaB\_ofScalarProduct}: rational arithmetic, after \lc{generalize} and \lc{field\_simp}). This gives the paper\textquotesingle s formula:
+
+\begin{verbatim}
+theorem constCoeff_muV_ofScalarProduct (Q : ScalarProduct) {i : ZMod n}
+    (hU : P.IsUnimodular i) :
+    (coeff 0 (P.muV (ComplementMap.ofScalarProduct Q) i)).coeff 0 =
+      (1 / 2 - P.tau (i - 1)) * (1 / 2 - P.tau i) +
+        (Q.form (toQ (P.va i)) (toQ (P.vb i)) / Q.form (toQ (P.va i)) (toQ (P.va i)) : ℚ) *
+          (1 / 12 - P.tau i / 2 + P.tau i ^ 2 / 2) +
+        (Q.form (toQ (P.va i)) (toQ (P.vb i)) / Q.form (toQ (P.vb i)) (toQ (P.vb i)) : ℚ) *
+          (1 / 12 - P.tau (i - 1) / 2 + P.tau (i - 1) ^ 2 / 2) := by
+  rw [constCoeff_muV_unimodular _ hU, kappaA_ofScalarProduct, kappaB_ofScalarProduct]
+  push_cast
+  ring
+\end{verbatim}
+
+As a check against Tour 11: at a corner of the unit square, \lc{a} and \lc{b} are orthogonal for the standard scalar product and \lc{τ₁ = τ₂ = 0}, so each corner contributes \lc{¼}, and the four corners add up to \lc{1}, as \lc{sum\_muV} requires.
+
+\part{Part III. Recurring idioms}\label{part-iii.-recurring-idioms}
+
+The same dozen moves have appeared in every tour. A summary:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Total functions and junk values.} Division by zero is \lc{0}, an integral of a non-integrable function is \lc{0}, \lc{Classical.choose} needs a proof that a witness exists, so a definition that may have no witness uses \lc{if h : … then … else 0} and returns the junk value \lc{0} (as \lc{DiffVal.val} does). Definitions are always total, and theorems carry the hypotheses (\lc{≠ 0}, \lc{Integrable}, \lc{Nonempty}) that make the junk irrelevant. When a definition needs a choice, it is \lc{Classical.choose} plus a lemma stating the defining property (\lc{muV}, \lc{Psi\_eq\_muV}).
+\item
+  \textbf{Abstract theorem, then instances.} \lc{DiffVal} captures what Brion\textquotesingle s theorem needs once; \lc{genFun}, \lc{fInt}, \lc{epsVal} instantiate it (Tours 4, 8, 9). The two lattice instances both come from \lc{latVal} and differ only in the ring map \lc{φ} and its \emph{non-vanishing} proof.
+\item
+  \textbf{Bundled structures with proof fields.} \lc{Polygon}, \lc{DiffVal}, \lc{ComplementMap}: data and its properties together, passed as one argument.
+\item
+  \textbf{Reduce to an algebraic identity and cancel.} Cross-multiply in a field (\lc{field\_simp}), or cancel a nonzero factor in a domain (\lc{mul\_left\_cancel₀}, \lc{IsFractionRing.injective}), or move to evaluating at points (\lc{ps\_ext}, \lc{MvPolynomial.funext}).
+\item
+  \textbf{Let automation check, not discover.} \lc{ring}, \lc{linear\_combination}, \lc{linarith}, \lc{nlinarith}, \lc{omega}, \lc{positivity}, \lc{simp}: the proof states what is true; the decision procedure verifies it. \lc{linear\_combination} is the tool for ring identities with known certificates (\lc{vertex\_PS}).
+\item
+  \textbf{Case analysis plus decision procedure.} \lc{by\_cases} / \lc{rcases} / \lc{split\_ifs}, each branch closed by \lc{omega}, \lc{nlinarith}, \lc{simp}. The combinator \lc{<;>} applies a tactic to all branches.
+\item
+  \textbf{Casts.} Everything passes between \lc{ℕ}, \lc{ℤ}, \lc{ℚ}, \lc{ℝ}, \lc{PS}, \lc{KK}; \lc{push\_cast}, \lc{exact\_mod\_cast}, and \lc{map\_*} lemmas move equalities across. Most of the dull lines of any Lean file are casts.
+\item
+  \textbf{Local abbreviations.} \lc{set}, \lc{obtain}, \lc{have}, \lc{generalize} give names to subexpressions and results so that the following steps are short.
+\item
+  \textbf{Universal properties.} Maps out of a construction are made with its \lc{lift} (\lc{AddMonoidAlgebra.lift}) and checked on generators; maps into one are checked by \lc{ext} lemmas (\lc{PowerSeries.ext}, \lc{funext}).
+\item
+  \textbf{Reindexing sums.} \lc{sum\_nbij'}, \lc{Equiv.sum\_comp}, \lc{sum\_shift}; the cyclic index type \lc{ZMod n} makes shifts total.
+\item
+  \textbf{Define for all inputs, then prove independence.} \lc{Lfun N h} for arbitrary \lc{N} with linearity, and then the specialisation \lc{N = deg h} (Tour 10).
+\item
+  \textbf{Sanity checks.} \lc{example}, \lc{\#print axioms}, and the absence of \lc{sorry}.
+\end{itemize}
+
+If you want one habit to carry away: \emph{when a Lean proof is long, find out which of these it is, and read only its statement and the key lemma that invokes the pattern.}
+
+\part{Appendix. Glossary of library objects}\label{appendix.-glossary-of-library-objects}
+
+Brief explanations of the Mathlib and core names that appear above ("Mathlib" is Lean\textquotesingle s large community mathematics library).
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{\lc{Prop}, \lc{Type*}}: \lc{Prop} is the type of statements (a proof of \lc{p : Prop} is a term of type \lc{p}); \lc{Type*} is any universe of ordinary types.
+\item
+  \textbf{\lc{Finset α}, \lc{∑ x ∈ s, f x}}: a finite set of elements of \lc{α}, and the sum of \lc{f} over it (\lc{Finset.sum}). \lc{range n = \{0,…,n−1\}}. \lc{Finset.sum\_congr}, \lc{sum\_add\_distrib}, \lc{sum\_eq\_single} are the basic manipulation lemmas.
+\item
+  \textbf{\lc{Set α}, \lc{Set.Finite}, \lc{Set.Finite.toFinset}}: sets can be infinite; \lc{toFinset} turns a set with a finiteness proof into a \lc{Finset}.
+\item
+  \textbf{\lc{Function.support f}}: the set where \lc{f ≠ 0}.
+\item
+  \textbf{\lc{Finsupp}, \lc{α →₀ β}}: functions that are zero away from a finite set; \lc{Fin 2 →₀ ℕ} is a pair of exponents.
+\item
+  \textbf{\lc{Fin n}, \lc{ZMod n}}: \lc{Fin n} is \lc{\{0,…,n−1\}}; \lc{ZMod n} is the integers modulo \lc{n} (with addition and subtraction wrapping around).
+\item
+  \textbf{\lc{MvPolynomial σ R}}: polynomials in variables \lc{σ} with coefficients in \lc{R}; \lc{X i}, \lc{C a}, \lc{eval}, \lc{pderiv}, \lc{totalDegree}, \lc{coeff}, \lc{funext}.
+\item
+  \textbf{\lc{PowerSeries R}, \lc{A⟦t⟧}}: formal power series; \lc{coeff k}, \lc{PowerSeries.mk}, \lc{PowerSeries.ext}.
+\item
+  \textbf{\lc{AddMonoidAlgebra k G}}: formal finite linear combinations of elements of \lc{G} with coefficients in \lc{k}, multiplication from the addition of \lc{G}: Laurent polynomials, if \lc{G = ℤ²}. \lc{Multiplicative G} is \lc{G} written multiplicatively.
+\item
+  \textbf{\lc{FractionRing R}, \lc{IsFractionRing}}: the field of fractions of a domain; \lc{IsFractionRing.injective} says the map into it is injective.
+\item
+  \textbf{\lc{→+*}, \lc{→ₐ{[}R{]}}, \lc{→ₗ{[}R{]}}, \lc{→*}, \lc{→L{[}R{]}}}: bundled homomorphisms of rings, algebras, linear maps, monoids, and continuous linear maps. The \lc{map\_*} lemmas (\lc{map\_add}, \lc{map\_mul}, \lc{map\_sum}) apply to all of them.
+\item
+  \textbf{\lc{Equiv}, \lc{≃}}: a bijection with its inverse, as a structure; \lc{Equiv.sum\_comp} reindexes a sum along it.
+\item
+  \textbf{\lc{MeasureTheory.volume}, \lc{∫}, \lc{Integrable}}: Lebesgue measure, the Bochner integral (zero for non-integrable functions), and the integrability predicate. \lc{∫ x in S, f x} integrates over a set; \lc{∫ x in a..b} is the interval integral.
+\item
+  \textbf{\lc{Int.ceil}, \lc{Int.gcd}, \lc{Int.gcdA}, \lc{Int.gcdB}}: ceiling, greatest common divisor, and the Bézout coefficients (\lc{gcd a b = a * gcdA a b + b * gcdB a b}), used in \lc{box\_sum} (Tour 5).
+\item
+  \textbf{\lc{Polynomial.bernoulli}, \lc{bernoulliPowerSeries}}: Bernoulli polynomials and series \lc{t/(e\^{}t − 1)}, the source of the Todd series.
+\item
+  \textbf{\lc{Classical.choose}, \lc{choose\_spec}}: pick a witness of \lc{∃ x, p x} (noncomputably), and the proof that it satisfies \lc{p}.
+\item
+  \textbf{\lc{Decidable}, \lc{decide}}: a proposition is \emph{decidable} if there is an algorithm giving its truth value; \lc{decide} runs it.
+\item
+  \textbf{Tactics used a lot}: \lc{simp}, \lc{ring}, \lc{linarith}, \lc{nlinarith}, \lc{omega}, \lc{field\_simp}, \lc{norm\_num}, \lc{positivity}, \lc{gcongr} (monotonicity), \lc{push\_cast}, \lc{exact\_mod\_cast}, \lc{linear\_combination}, \lc{fin\_cases}, \lc{obtain}, \lc{rintro}, \lc{refine}, \lc{calc}, \lc{conv}, \lc{congr}, \lc{funext}, \lc{ext}, \lc{convert}. When in doubt about how to prove a step, try \lc{exact?}, or search Mathlib with Loogle or LeanSearch.
+\end{itemize}
+
+\end{document}

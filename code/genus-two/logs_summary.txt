@@ -1,0 +1,142 @@
+== D0_gauss.py
+   exit 0
+== D0_levi_yukie.py
+   exit 0
+== D0_local.py
+   exit 0
+== D0_structure.py
+   exit 0
+== D1_2adic_mc.py
+   exit 0
+== D1_constants.py
+   exit 0
+== D1_gauss_invariance.py
+   exit 0
+== D1_gauss_mc.py
+   exit 0
+== D1_invariance.py
+   exit 0
+== D2closed.py
+   exit 0
+== D2hat.py
+   exit 1
+== E_anyframe.py
+   exit 0
+== E_closed.py
+   exit 0
+== E_intrinsic.py
+   exit 0
+== E_normal_frame.py
+   exit 0
+== I2_lat.py
+   exit 1
+== JV_check.py
+   exit 0
+== P1_identities.py
+   exit 0
+== RL_flags.py
+   exit 0
+== Rmin_enum.py
+   exit 0
+== bcusp.py
+   exit 0
+== cells.py
+   exit 0
+== check32.py
+   exit 0
+== check_d2.py
+   exit 0
+== chevalley_check.py
+   exit 0
+== cusp_all.py
+   exit 0
+== gamma.py
+   exit 0
+== gauss_minsub.py
+   exit 1
+== gauss_reg.py
+   exit 0
+== genus1_ST_check.py
+   exit 0
+== genus1_reducible_check.py
+   exit 0
+== genus2_distinguished_check.py
+   exit 0
+== jets.py
+   exit 0
+== lam2_bfs.py
+   exit 0
+== lam2_bfs2.py
+   exit 0
+== log2_regions.py
+   exit 0
+== minimal_check.py
+   exit 0
+== nilp.py
+   exit 0
+== q1cusp.py
+   exit 0
+== q2cusp.py
+   exit 0
+== reduce.py
+   exit 0
+== regular.py
+   exit 0
+== regular_rest.py
+   exit 0
+== relinv.py
+   exit 0
+== signs.py
+   exit 0
+== slice_D.py
+   exit 0
+== subreg.py
+   exit 1
+== subreg_complex.py
+   exit 1
+== yukie/D0_exactpart.py
+   exit 0
+== yukie/D0_final.py
+   exit 0
+== yukie/E0_ch.py
+   exit 0
+== yukie/E0_ch_exact.py
+   exit 0
+== yukie/lat15.py
+   exit 0
+== yukie/lat_cells.py
+   exit 0
+== yukie/lat_restrict.py
+   exit 0
+== yukie/yk2adic.py
+   exit 0
+== yukie/yk_Tfull.py
+   exit 0
+== yukie/yk_Tlaurent.py
+   exit 1
+== yukie/yk_Tplus.py
+   exit 0
+== yukie/yk_Zplus.py
+   exit 1
+== yukie/yk_assemble.py
+   exit 0
+== yukie/yk_conv.py
+   exit 1
+== yukie/yk_elem.py
+   exit 0
+== yukie/yk_explicit.py
+   exit 0
+== yukie/yk_predict.py
+   exit 1
+== yukie/yk_regcheck.py
+   exit 1
+== yukie/yk_satcheck.py
+   exit 0
+== yukie/yk_shape.py
+   exit 1
+== yukie/yk_table.py
+   exit 0
+== yukie/yk_xi.py
+   exit 1
+== yukie/yk_xisolve.py
+   exit 0

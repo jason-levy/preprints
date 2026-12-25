@@ -1,0 +1,4 @@
+(2,2,1): [{c1: -1/4, c2: 0, kappa: 1/2}]  -> M_b = (1/2) Z_ad exactly
+(3,1,1): [{c1: -1/2, c2: 0, kappa: 1}]  -> M_b' = Z_ad exactly
+CT_{s=2} Z_ad(Phi)    = -Phi0*V2/2 - S0/2 - Sm1/2 - Tplus_Phi_2/2 - Tplus_hatPhi_1/2 - V2*hatPhi0 + Zplus_Phi_2 + Zplus_hatPhi_1
+CT_{s=1} Z_ad(hatPhi) = CT_{s=2} Z_ad(Phi): True

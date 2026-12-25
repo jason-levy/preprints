@@ -1,0 +1,7 @@
+Sigma checks: Sm1(R1 Phi221) = 4/5   Sm1(R1 hatPhi311) = 4*sqrt(2)/3
+E0 = 0.790555312554387
+explicit part of beta0 = -0.505759080539329    of beta0' = -0.860327316607359
+closed-form part of D0^ch/vol = -0.575531084592301
+incomplete-zeta part        = 0.08820587306734651
+total D0^ch/vol             = -0.48732521152495434    (Thm D0gauss: -0.487325211040)
+closed form:  -3*sqrt(2)*gamma1/10 - 19*pi/40 - 2*sqrt(2)/3 - sqrt(2)*pi/12 - sqrt(2)*EulerGamma/3 - 1/5 - 7*sqrt(2)*EulerGamma*log(2)/20 - 7*sqrt(2)*EulerGamma*log(pi)/40 - EulerGamma/10 - sqrt(2)*EulerGamma**2/16 + log(pi)/10 + log(2)/5 + 7*sqrt(2)*log(pi)**2/80 + 3*sqrt(2)*pi**2/160 + 59*sqrt(2)*log(2)**2/120 + 7*sqrt(2)*log(2)*log(pi)/20 + sqrt(2)*log(pi)/3 + 6*sqrt(2)*log(2)/5

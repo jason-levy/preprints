@@ -1,0 +1,23 @@
+Q-Gram on L_ch: [0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0]
+root (-1, -1): generator = 1/2 * K34
+root (-1, 0): generator = 1 * K24
+root (-1, 1): generator = 1 * K14
+root (0, -1): generator = 1 * K23
+root (0, 1): generator = 2 * K12
+root (1, -1): generator = 1 * K03
+root (1, 0): generator = 2 * K02
+root (1, 1): generator = 2 * K01
+alpha=(1, 0): alpha(H_alpha) = 2
+alpha=(0, 1): alpha(H_alpha) = 2
+alpha=(1, 1): alpha(H_alpha) = 2
+alpha=(1, -1): alpha(H_alpha) = 2
+[X(1, 0),X(0, 1)] = -2 * X(1, 1)
+[X(1, -1),X(0, 1)] = 1 * X(1, 0)
+[X(0, 1),X(1, -1)] = -1 * X(1, 0)
+[X(1, -1),X(1, 1)] = 0
+theta_E(X_(1, 0)) = -2 * X_-(1, 0)
+theta_E(X_(0, 1)) = -2 * X_-(0, 1)
+theta_E(X_(1, 1)) = -4 * X_-(1, 1)
+theta_E(X_(1, -1)) = -1 * X_-(1, -1)
+need t^(2 alpha)=|c_alpha|:  t1^2=2 (e1), t2^2=2 (e2), t1^2 t2^2=4 (e1+e2), t1^2/t2^2=1 (e1-e2)  ->  t0=(sqrt2,sqrt2)
+delta_B(t0) = t1^3 t2 = 4    delta_Q1(t0) = t1^3 = 2*sqrt(2)

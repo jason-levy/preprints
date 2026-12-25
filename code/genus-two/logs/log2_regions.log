@@ -1,0 +1,31 @@
+Q2: T^3 = True ; nonzero entries of T^2: [v0**2, v0*v1, v1**2]
+  (3,2) generic                  q(Jv)=-59  type (3, 2)
+  (3,1,1): v!=0, q(Jv)=0         q(Jv)=0  type (3, 1, 1)
+  (3,1,1): v!=0, q(Jv)=0 (b)     q(Jv)=0  type (3, 1, 1)
+  (2,2,1): v=0, disc!=0          q(Jv)=0  type (2, 2, 1)
+  (2,2,1): z in L (C=0,B!=0)     q(Jv)=0  type (2, 2, 1)
+  Q1 (3,1,1) generic q!=0     q(w)=10  type (3, 1, 1)
+  Q1 isotropic w=E1 (=L)      q(w)=0  type (2, 2, 1)
+  Q1 isotropic w (other)      q(w)=0  type (2, 2, 1)
+(B) q2_(3,2)    = F_L * (T1**2/4 + T1*T2/2)
+(B) q2_(2,2,1)  = F_L * (T1**2/4)
+(B) q2_(3,1,1)  = F_L * (-T1**2/2 - T1*T2/2)
+(C) sum_O q2_O(T)       = 0
+    sum_O B_O(T, H^O)   = 0
+(D) log^2 coefficient   = F_L * 1/16   [(3,2) alone: 1/2 ]
+(E) without (3,1,1) [sessions 9-13]: sum q2 = T1**2/2 + T1*T2/2  (must be 0) -> rejected
+    (2,2,1) with the positive-chamber shape:  sum q2 = -T1**2/8 + T1*T2/4 - T2**2/8 -> rejected
+(F) generic identity  sum q_O(H^O) - B_1(H1-H2,H1-H3) = 0
+    B_(3,2)(H32-H221, H32-H311) = F_L * 1/16  -> only the T1*T2 coefficient of q2_(3,2) enters
+(G) (S)+(N1) polynomial part = F_L*T1**2/4 - F_L*x1**2/8 + T1*(kappa0/2 + z0/4) - kappa0*x1/4 + kappa1/4 - x1*z0/4 + z1/8 
+    free of W and x1 in T-dependent terms: True
+    c221 = kappa0/2 + z0/4   (expected kappa0/2 + z0/4)
+    D1 = Z311/4 + kappa0/4 + z0/8    [= Z311/4 + c221/2]: True
+    predicted q1_(3,1,1) = T1*(Z311/2 - kappa0/2) + T2*Z311/2
+    R_p Dirichlet factor (1+p^{-1-s})/(1-p^{-1-2s}) matches to O(X^14): True
+(H) (3,1,1) T-dependent coefficients: {(2, 0): -F_L/2, (1, 1): -F_L/2, (1, 0): -(-Z0 + 2*g0)/2, (0, 1): Z0/2}
+    free of L_minus and x1: True
+    equals the prediction of (c) [-F_L(T1^2+T1T2)/2 + (Z0/2-g0)T1 + (Z0/2)T2]: True
+(I) (3,2)    shift of q1 = -3*F_L*T1*l/4 - F_L*T2*l/2   expected -3*F_L*T1*l/4 - F_L*T2*l/2   ok: True
+(I) (2,2,1)  shift of q1 = -F_L*T1*l/4   expected -F_L*T1*l/4   ok: True
+(I) (3,1,1)  shift of q1 = F_L*T1*l + F_L*T2*l/2   expected F_L*T1*l + F_L*T2*l/2   ok: True

@@ -1,0 +1,12 @@
+reflection generators: 202
+group size so far: 37
+group size so far: 703
+group size so far: 7503
+group size so far: 35059
+group size so far: 65023
+group size so far: 73664
+group size so far: 73728
+group size so far: 73728
+|O(M) mod 4| = 73728  det distribution: {1: 36864, 3: 36864}
+|SO(M) mod 4| = 36864   lambda_2 = 9/256 = 36 /1024
+writeup value 45/1024; value needed for match 45/512 = 90/1024; hyperspecial would give 720/1024 /4 = 45/256

@@ -1,0 +1,4 @@
+(3,1,1) over Q1  minimal supports: [('e1',), ('e2',), ('-e2',), ('e1+e2', 'e1-e2')]
+   every support meets the positive-weight part V(>0)? False   positive-weight A_P-degrees: [1, 2]
+(2,2,1) over Q2  minimal supports: [('e1+e2',), ('e1-e2',), ('-(e1-e2)',), ('2e1', '2e2')]
+   every support meets the positive-weight part V(>0)? False   positive-weight A_P-degrees: [1, 2]

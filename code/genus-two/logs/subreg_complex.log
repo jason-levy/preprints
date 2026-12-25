@@ -1,0 +1,4 @@
+r1 real roots=[0.48] seed=0 comps=4 coarea=14.72742 hat_mu_sub=7.36371 predicted=7.36525 A=[2.31886 1.36377]
+r1 real roots=[0.48] seed=1 comps=4 coarea=14.72773 hat_mu_sub=7.36387 predicted=7.36525 A=[2.31886 1.36377]
+r1 real roots=[1.08] seed=0 comps=4 coarea=15.76747 hat_mu_sub=7.88374 predicted=7.88549 A=[3.05989 0.88286]
+r1 real roots=[1.08] seed=1 comps=4 coarea=15.76792 hat_mu_sub=7.88396 predicted=7.88549 A=[3.05989 0.88286]

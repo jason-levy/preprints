@@ -1,0 +1,18 @@
+free coords: [x4, x8, x9, x13, x14, x17, x18, x19, x22, x23, x24] 11
+Matrix([[x24, x19, x14, x9, x4], [x23, x18, x13, x8, x9], [x22, x17, -2*x18 - 2*x24, x13, x14], [0, 0, x17, x18, x19], [0, 0, x22, x23, x24]])
+c2: 6 terms; vars: [x13, x14, x17, x18, x19, x22, x23, x24]
+c3: 15 terms; vars: [x4, x8, x9, x13, x14, x17, x18, x19, x22, x23, x24]
+c4: 25 terms; vars: [x4, x8, x9, x13, x14, x17, x18, x19, x22, x23, x24]
+c5: 24 terms; vars: [x4, x8, x9, x13, x14, x17, x18, x19, x22, x23, x24]
+coords order: x24 x19 x23 x18 | x14 x13 | x4 x8 x9   (deg0 | deg1 | deg2)
+l_r (Levi, stab of v)    [-x19, 0, -x18 + x24, x19, 0, x14, 0, 2*x9, x4]
+N_e1                     [m, 0, 0, 0, -2*x18 - 3*x24, -x23, 2*x14, 0, x13]
+N_e2                     [0, 0, m, 0, -x19, -3*x18 - 2*x24, 0, 2*x13, x14]
+N_e1+e2                  [0, 0, 0, 0, 0, -m, 2*x19, -2*x23, x18 - x24]
+torus (E1 -> E1/k) acts: [x24, k*x19, x23/k, x18, x14, x13/k, x4, x8/k**2, x9/k]
+Jacobian d(c2,c3,c4,c5)/d(x14,x4,x8,x9) = -4*m**7*n**3
+c2 degree in (x14,x4,x8,x9): 1
+c3 degree in (x14,x4,x8,x9): 1
+c4 degree in (x14,x4,x8,x9): 1
+c5 degree in (x14,x4,x8,x9): 1
+J_V (so(B)(Z) basis, V(Z) basis, dc) = 1

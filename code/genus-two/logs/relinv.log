@@ -1,0 +1,5 @@
+(3,) torus params for W-weights [2] | p_2 characters [[1]] | chi_phi [-2] | exponents [{s0: -2}]
+(2, 1) torus params for W-weights [1] | p_2 characters [[2]] | chi_phi [-1] | exponents [{s0: -1/2}]
+(5,) torus params for W-weights [4, 2] | p_2 characters [[1, -1], [0, 1]] | chi_phi [-2, -2] | exponents [{s0: -2, s1: -4}]
+(4, 1) torus params for W-weights [3, 1] | p_2 characters [[1, -1], [0, 2]] | chi_phi [-2, -1] | exponents [{s0: -2, s1: -3/2}]
+(3, 2) torus params for W-weights [2, 1] | p_2 characters [[1, 0], [0, 2]] | chi_phi [-1, -2] | exponents [{s0: -1, s1: -1}]

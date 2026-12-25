@@ -1,0 +1,9 @@
+complex pairs = 0: |V| ||u0^u1||/sqrt det(MM^T) = 1.0,  |V| ||u0||/sqrt det(M4M4^T) = 1.0
+complex pairs = 0: |V| ||u0^u1||/sqrt det(MM^T) = 1.0,  |V| ||u0||/sqrt det(M4M4^T) = 1.0
+complex pairs = 0: |V| ||u0^u1||/sqrt det(MM^T) = 1.0,  |V| ||u0||/sqrt det(M4M4^T) = 1.0
+complex pairs = 1: |V| ||u0^u1||/sqrt det(MM^T) = 0.5,  |V| ||u0||/sqrt det(M4M4^T) = 0.5
+complex pairs = 1: |V| ||u0^u1||/sqrt det(MM^T) = 0.5,  |V| ||u0||/sqrt det(M4M4^T) = 0.5
+complex pairs = 1: |V| ||u0^u1||/sqrt det(MM^T) = 0.5,  |V| ||u0||/sqrt det(M4M4^T) = 0.5
+complex pairs = 2: |V| ||u0^u1||/sqrt det(MM^T) = 0.25,  |V| ||u0||/sqrt det(M4M4^T) = 0.25
+complex pairs = 2: |V| ||u0^u1||/sqrt det(MM^T) = 0.25,  |V| ||u0||/sqrt det(M4M4^T) = 0.25
+complex pairs = 2: |V| ||u0^u1||/sqrt det(MM^T) = 0.25,  |V| ||u0||/sqrt det(M4M4^T) = 0.25

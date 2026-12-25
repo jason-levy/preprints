@@ -1,0 +1,2 @@
+E_0^ch/vol = sqrt2 * ( -3*gamma1/10 + 59*log2**2/120 + 7*log2*logpi/20 + 7*logpi**2/80 + EulerGamma*(-7*log2/20 - 7*logpi/40) - EulerGamma**2/16 + 3*pi**2/160 )
+numeric: 0.79055531255438738232    (contour value 0.790555312554387)

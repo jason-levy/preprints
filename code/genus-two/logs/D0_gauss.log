@@ -1,0 +1,9 @@
+Res_{s=0} Z(Psi)  = -F_L : True
+Res_{s=0} Z(Psi2) = -F_L : True
+Res_{s=1} Z(Phi1) = +F_L : True
+D_1 (Gaussian) = 5*sqrt(2)*e0*(EulerGamma - log(4*pi))/32    matches Thm log1: True 0.0
+   numeric E_0/e0: 0.444552880986460
+   closed form: sqrt(2)*(-96*gamma1 - 48*zeta2_0 + log(pi**(-84*EulerGamma + log(1329227995784915872903807060280344576))/2**(168*EulerGamma)) - 6*EulerGamma**2 + 18*log(pi)**2 + 7*pi**2 + 156*log(2)**2)/768
+   check of the polar structure of Z32: Res_sigma = -Z(Psi,tau): True
+E_0 = sqrt2 * e0 * ( -3*gamma1/16 + 15*log2**2/64 + 7*log2*logpi/32 + 7*logpi**2/128 + EulerGamma*(-7*log2/32 - 7*logpi/64) - 5*EulerGamma**2/128 + 3*pi**2/256 )
+   numeric: 0.444552880986460

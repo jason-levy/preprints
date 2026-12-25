@@ -1,0 +1,4 @@
+generators: 278
+|O(M) mod 4| with extra generators = 147456
+|image mod 2| = 72 ; kernel of reduction (mod 4 level) = 2048
+SO part: 73728  lambda_2 = 9/128

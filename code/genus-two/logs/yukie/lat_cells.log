@@ -1,0 +1,5 @@
+PARI stack size set to 200000000 bytes, maximum size set to 200003584
+cell invariants (k_line, -log2 vol(Lambda cap V(2))) -> number of lattices: {(0, -1): 1, (2, 2): 4, (0, 2): 2, (2, 5): 8}
+all (3,2) slice projections are coordinate (product) lattices: True
+e2(sigma,tau) / [(1/15)(2^{sigma+1}+1)(1+4^{-tau})] = 1
+R_min = (1/15) sum 2^{-3k/2} = 3/10   (paper: 3/10)

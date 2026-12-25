@@ -1,0 +1,77 @@
+@Polygon.pick_boundary_of_cm : ∀ {n : ℕ} [inst : NeZero n] {P : Polygon ℚ n} (cm : ComplementMap),
+  P.IsLattice → ↑P.latPts.card = (∫ (x : ℝ × ℝ) in P.toReal.carrier, 1) + ↑P.bdPts.card / 2 + 1
+@Polygon.card_bdPts : ∀ {n : ℕ} [inst : NeZero n] {P : Polygon ℚ n}, P.IsLattice → ↑P.bdPts.card = ∑ i, P.len i
+@Polygon.pick_of_cm : ∀ {n : ℕ} [inst : NeZero n] {P : Polygon ℚ n} (cm : ComplementMap),
+  P.IsLattice → ↑P.latPts.card = (∫ (x : ℝ × ℝ) in P.toReal.carrier, 1) + 1 / 2 * ∑ i, P.len i + 1
+@Polygon.cornerSum_eq : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℚ n) (cm : ComplementMap),
+  P.cornerSum cm =
+    (↑P.latPts.card - ∫ (x : ℝ × ℝ) in P.toReal.carrier, 1) - ∑ i, P.len i * (PowerSeries.coeff 0) (Bser (P.tau i))
+@Polygon.cornerSum_indep : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℚ n) (cm cm' : ComplementMap),
+  P.cornerSum cm = P.cornerSum cm'
+@Polygon.cornerSum_lattice : ∀ {n : ℕ} [inst : NeZero n] {P : Polygon ℚ n} (cm : ComplementMap),
+  P.IsLattice → P.cornerSum cm = 1
+@Polygon.bdPts : {n : ℕ} → [inst : NeZero n] → Polygon ℚ n → Finset Lat
+Polygon.sum_muV : ∀ (cm : ComplementMap) {n : ℕ} [inst : NeZero n] {P : Polygon ℚ n}, P.IsLattice → ∑ i, P.muV cm i = 1
+muK_subdiv : ∀ (cm : ComplementMap) {a b c : Lat},
+  c.1.gcd c.2 = 1 →
+    0 < detZ a b → 0 < detZ a c → 0 < detZ c b → muK cm a b = muK cm a c + muK cm c b - (algebraMap PS KK) (betaS c)
+muK_halfPlane : ∀ (cm : ComplementMap) {u v : Lat},
+  v.1.gcd v.2 = 1 → 0 < detZ u v → muK cm u v + muK cm v (-u) = (algebraMap PS KK) (betaS v)
+@Polygon.muV_unimodular : ∀ {n : ℕ} [inst : NeZero n] {P : Polygon ℚ n} (cm : ComplementMap) {i : ZMod n},
+  P.IsUnimodular i →
+    (algebraMap PS KK) (P.muV cm i) =
+      (algebraMap PS KK) (E (P.tau (i - 1) • P.aR i + P.tau i • P.bR i)) /
+              (algebraMap PS KK) ((1 - E (P.bR i)) * (1 - E (P.aR i))) +
+            (algebraMap PS KK) (P.muEG cm i) / (algebraMap PS KK) (tl (P.aR i)) +
+          (algebraMap PS KK) (P.muEG cm (i - 1)) / (algebraMap PS KK) (tl (P.bR i)) -
+        1 / ((algebraMap PS KK) (tl (P.aR i)) * (algebraMap PS KK) (tl (P.bR i)))
+@Polygon.constCoeff_muV_ofScalarProduct : ∀ {n : ℕ} [inst : NeZero n] {P : Polygon ℚ n} (Q : ScalarProduct)
+  {i : ZMod n},
+  P.IsUnimodular i →
+    ((PowerSeries.coeff 0) (P.muV (ComplementMap.ofScalarProduct Q) i)).coeff 0 =
+      (1 / 2 - P.tau (i - 1)) * (1 / 2 - P.tau i) +
+          ↑(Q.form (toQ (P.va i)) (toQ (P.vb i)) / Q.form (toQ (P.va i)) (toQ (P.va i))) *
+            (1 / 12 - P.tau i / 2 + P.tau i ^ 2 / 2) +
+        ↑(Q.form (toQ (P.va i)) (toQ (P.vb i)) / Q.form (toQ (P.vb i)) (toQ (P.vb i))) *
+          (1 / 12 - P.tau (i - 1) / 2 + P.tau (i - 1) ^ 2 / 2)
+@Polygon.local_EM : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℚ n) (cm : ComplementMap) (h : A),
+  ∑ x ∈ P.latPts, (MvPolynomial.eval (pt (cR x))) h =
+    ((∫ (y : ℝ × ℝ) in P.toReal.carrier, (MvPolynomial.eval (pt y)) h) +
+        ∑ i,
+          P.len i *
+            ∫ (s : ℝ) in 0..1, (MvPolynomial.eval (pt (P.toReal.v i + s • P.toReal.e i))) (Dop (P.muEG cm i) h)) +
+      ∑ i, (MvPolynomial.eval (pt (P.toReal.v i))) (Dop (P.muV cm i) h)
+@Polygon.exp_EM : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℚ n) (cm : ComplementMap),
+  ∑ x ∈ Set.Finite.toFinset ⋯, E (cR x) =
+    mom (indR P.toReal.carrier) + ∑ i, P.muEG cm i * P.Me i + ∑ i, E (P.toReal.v i) * P.muV cm i
+@Polygon.mu_vertex_analytic : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℚ n) (cm : ComplementMap) (i : ZMod n),
+  ∃ μ, Graded μ ∧ P.Psi cm linG i = PowerSeries.X ^ 2 * PowerSeries.C (linG (P.aR i) * linG (P.bR i)) * μ
+@Polygon.mom_brion : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℝ n),
+  (algebraMap PS KK) (mom (indR P.carrier)) =
+    ∑ i,
+      (algebraMap PS KK) (PowerSeries.C (MvPolynomial.C (P.D i)) * E (P.v i)) /
+        (algebraMap PS KK) (tl (P.e i) * tl (-P.e (i - 1)))
+@Polygon.brion : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℚ n),
+  genFun.val (ind P.carrier) = ∑ i, genFun.val (ind (P.cone i))
+@Polygon.indicator_identity : ∀ {K : Type u_1} [inst : Field K] [inst_1 : LinearOrder K]
+  [inst_2 : IsStrictOrderedRing K] {n : ℕ} [inst_3 : NeZero n] (P : Polygon K n) (x : K × K),
+  chi P.carrier x = ∑ i, chi (P.cone i) x - ∑ i, chi (P.halfPlane i) x + 1
+@DiffVal.val_brion : ∀ {G : Type u_1} {R : Type u_2} {F : Type u_3} [inst : AddCommGroup G] [inst_1 : CommRing R]
+  [inst_2 : Field F] (V : DiffVal G R F) {ι : Type u_4} [inst_3 : Fintype ι] {fP : G → R} {C H : ι → G → R},
+  (fP = ∑ i, C i - ∑ i, H i + fun x => 1) →
+    (∀ (i : ι), V.Adm (C i)) →
+      (∀ (i : ι), ∃ v, V.ok v ∧ diff v (H i) = 0) → ∀ {v₀ : G}, V.ok v₀ → V.val fP = ∑ i, V.val (C i)
+@Polygon.brion_val : ∀ {n : ℕ} [inst : NeZero n] (P : Polygon ℚ n) {F : Type u_1} [inst_1 : Field F] (φ : LP →+* F)
+  (hφ : ∀ (v : Lat), v ≠ 0 → φ (1 - zz v) ≠ 0),
+  (latVal φ hφ).val (ind P.carrier) = ∑ i, (latVal φ hφ).val (ind (P.cone i))
+'Brion2D.Polygon.pick_boundary_of_cm' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.card_bdPts' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.cornerSum_indep' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.sum_muV' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.local_EM' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.exp_EM' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.mu_vertex_analytic' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.mom_brion' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.brion' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.muV_unimodular' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Brion2D.Polygon.constCoeff_muV_ofScalarProduct' depends on axioms: [propext, Classical.choice, Quot.sound]

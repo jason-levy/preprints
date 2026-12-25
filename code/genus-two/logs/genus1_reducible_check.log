@@ -1,0 +1,5 @@
+Jacobian d(I,J)/d(d,e) at a=0: 81*b**3
+x -> x+ny shifts c by: 3*b*n
+Delta>0 (type 0)  reducible: 8/135 *zeta(2)   irreducible (BS): 4/135 *zeta(2)   ratio: 2
+Delta<0 (type 1)  reducible: 32/135 *zeta(2)   irreducible (BS): 32/135 *zeta(2)   ratio: 1
+prediction from dual side: ratio = n_R/2 = 2 (four real roots), 1 (two real roots)

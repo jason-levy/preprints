@@ -1,0 +1,4 @@
+Phi221 K = 0 D = 3 weight at 0 = 1.0  mean weight = 0.125  -> density check: 0.125
+Phi311 K = 1 D = 3 weight at 0 = 0.4  mean weight = 0.05625  -> density check: 0.45
+hatPhi221 K = 2 D = 4 weight at 0 = 0.125  mean weight = 0.0078125  -> density check: 0.5
+hatPhi311 K = 1 D = 3 weight at 0 = 0.45  mean weight = 0.024999999999999994  -> density check: 0.19999999999999996

@@ -1,0 +1,12 @@
+contour relation n=3: I*B0 - B1 - I*B2 + B3
+contour relation n=5: -I*B0 + B1 + I*B2 - B3 - I*B4 + B5
+--+++  density ~ -2*A1
+-+-++  density ~ 2*A0 - 2*A1 + 2*A4
+-++-+  density ~ 2*A0 + 2*A4 + 2*A5
+-+++-  density ~ 2*A0 + 2*A5
++--++  density ~ 2*A0 + 2*A4
++-+-+  density ~ 2*A0 + 2*A1 + 2*A4 + 2*A5
++-++-  density ~ 2*A0 + 2*A1 + 2*A5
+++--+  density ~ 2*A1 + 2*A5
+++-+-  density ~ 2*A1 - 2*A4 + 2*A5
++++--  density ~ -2*A4

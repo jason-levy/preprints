@@ -1,0 +1,4 @@
+Levi-regular  gamma^4 entries: [b**2*x4**2]
+      gamma^3 entries: [b**2*x4, x4*(2*b*x3 + c*x4)]
+Levi-minimal  gamma^4 entries: []
+      gamma^3 entries: [b*x4**2]

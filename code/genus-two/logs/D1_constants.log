@@ -1,0 +1,7 @@
+(A) e2_311 = 2*(2*2**s + 1)/15   e2_Psi = (4**s + 1)/(5*4**s)   e2_Phi1 = (2**s + 1)*(2**s + 2)/(15*2**s)
+    values at s0: 2/5 2/5 2/5   (all must be 2/5 = 2 R_L)
+    log-derivatives / log 2: 2/3 -1 1/6   weighted in D_1: 0
+(B) s=0 constant: Gaussian -1.72194555075  predicted -1.72194555075
+    s=1 derivative: Gaussian -1.55411995594  predicted -1.55411995594
+    const per F_L: -log(pi)/4 - log(2)/4 + 3*EulerGamma/8    => c_1 = 8*const = -log(4*pi**2) + 3*EulerGamma = -1.944107138
+    Gaussian: int Phi E = -2.0791869 ; Y^12 log Y coefficient / vol = 5*sqrt(2)*(EulerGamma - log(4*pi))/4 = -3.453878244 ; ratio to log^2 coefficient (F/2): -5*log(4*pi) + 5*EulerGamma

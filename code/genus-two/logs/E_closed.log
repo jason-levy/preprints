@@ -1,0 +1,8 @@
+eps=[1, -1, 1, -1, 1]: identities max rel. err 1.6e-08;  D2hat=0.17317  den=10.91169  D2hat/den=0.01587  (|J2|/(32 pi^3)=0.01613)
+     closed: E=-0.34785  (E_pos=-0.13712, D2hat(-eps)=0.06708)   direct K-integral: E=-0.34485  D2=0.17547  Pneg/pi=0.06712
+eps=[1, 1, -1, 1, -1]: identities max rel. err 3.6e-12;  D2hat=0.08880  den=5.45581  D2hat/den=0.01628  (|J2|/(32 pi^3)=0.01613)
+     closed: E=-0.05705  (E_pos=+0.05754, D2hat(-eps)=0.03648)   direct K-integral: E=-0.05512  D2=0.08811  Pneg/pi=0.03619
+eps=[1, -1, 1, 1, -1]: identities max rel. err 6.7e-12;  D2hat=0.08678  den=5.45581  D2hat/den=0.01591  (|J2|/(32 pi^3)=0.01613)
+     closed: E=-0.26779  (E_pos=+0.05753, D2hat(-eps)=0.10355)   direct K-integral: E=-0.26108  D2=0.08824  Pneg/pi=0.10332
+eps=[-1, 1, 1, -1, 1]: identities max rel. err 8.3e-12;  D2hat=0.08754  den=5.45581  D2hat/den=0.01604  (|J2|/(32 pi^3)=0.01613)
+     closed: E=-0.29079  (E_pos=+0.08054, D2hat(-eps)=0.11820)   direct K-integral: E=-0.28971  D2=0.08820  Pneg/pi=0.11778

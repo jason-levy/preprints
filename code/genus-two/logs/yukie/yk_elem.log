@@ -1,0 +1,6 @@
+Phi221: C=1, kappa=1/4, Phi_2(0)=1, Phi(0)=1, E2(s)=(4**s + 4)/(5*4**s), Sigma(-1)=4/5, Sigma(0)=-0.781523432827103
+Phi311: C=2, kappa=1/2, Phi_2(0)=2/5, Phi(0)=4/5, E2(s)=(2**s*(2**s + 3) + 2)/(15*2**s), Sigma(-1)=4*sqrt(2)/5, Sigma(0)=-0.582436694833243
+hatPhi221: C=8*sqrt(2), kappa=4, Phi_2(0)=1/8, Phi(0)=sqrt(2), E2(s)=4**s/40 + 1/10, Sigma(-1)=4*sqrt(2)/5, Sigma(0)=-1.10524103801647
+hatPhi311: C=8, kappa=2, Phi_2(0)=9/20, Phi(0)=18/5, E2(s)=(2**s*(2**s + 10) + 16)/(60*2**s), Sigma(-1)=4*sqrt(2)/3, Sigma(0)=-2.88767708306056
+Phi221  int Phi = hatPhi(0) = sqrt(2)   Sigma(-1)(R1 hatPhi) = int_{Y0} Phi
+Phi311  int Phi = hatPhi(0) = 18/5   Sigma(-1)(R1 hatPhi) = int_{Y0} Phi

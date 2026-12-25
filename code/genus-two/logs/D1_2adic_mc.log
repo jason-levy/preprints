@@ -1,0 +1,8 @@
+observed joint (d2, d1, d3_Psi, d3_311): frequency x15   [predicted x15]
+   (np.int64(-3), np.int64(-2), np.int64(-5), np.int64(-3)):  7.980   [8]
+   (np.int64(-2), np.int64(-2), np.int64(-2), np.int64(-2)):  4.035   [4]
+   (np.int64(0), np.int64(0), np.int64(-2), np.int64(1)):  1.983   [2]
+   (np.int64(1), np.int64(0), np.int64(1), np.int64(2)):  1.002   [1]
+   311 : e2(s0) = 0.3995 (2/5)   e2'/e2 / log2 = +0.6652
+   Psi : e2(s0) = 0.3995 (2/5)   e2'/e2 / log2 = -0.9948
+   Phi1: e2(s0) = 0.3995 (2/5)   e2'/e2 / log2 = +0.1678

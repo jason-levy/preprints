@@ -1,0 +1,13 @@
+4 real roots       I=  241.00 J= -7378.00   int|q|^-1/2 = 4.3974483068   Omega~/2 = 2.1987241534   ratio = 2.0000000000
+2 real roots       I=  -35.00 J=  -218.00   int|q|^-1/2 = 3.9448650174   Omega~/2 = 1.9724325087   ratio = 2.0000000000
+pos. definite      I=   37.00 J=   187.00   int|q|^-1/2 = 2.6713304917   Omega~/2 = 2.8352461837   ratio = 0.9421864341
+neg. definite      I=   37.00 J=  -187.00   int|q|^-1/2 = 2.6713304917   Omega~/2 = 2.8352461837   ratio = 0.9421864341
+4 real roots (b)   I=  180.00 J= -3807.00   int|q|^-1/2 = 4.0250744595   Omega~/2 = 2.0125372297   ratio = 2.0000000000
+/home/user/math-research/counting_via_truncation/papers/code/genus1_ST_check.py:36: IntegrationWarning: Extremely bad integrand behavior occurs at some points of the
+  integration interval.
+  kav = _q(lambda th: abs(np.polyval(q, np.cos(th)/np.sin(th)) * np.sin(th)**4)**-0.5, 1e-12, np.pi-1e-12, limit=800, points=None)[0]/np.pi
+4 real roots       K-average = 1.39975125   (1/pi) int|q|^-1/2 = 1.39975127   Omega~/pi = 1.39975127
+2 real roots       K-average = 1.25568939   (1/pi) int|q|^-1/2 = 1.25568953   Omega~/pi = 1.25568953
+pos. definite      K-average = 0.85031090   (1/pi) int|q|^-1/2 = 0.85031090   Omega~/pi = 1.80497378
+neg. definite      K-average = 0.85031090   (1/pi) int|q|^-1/2 = 0.85031090   Omega~/pi = 1.80497378
+4 real roots (b)   K-average = 1.28122094   (1/pi) int|q|^-1/2 = 1.28122099   Omega~/pi = 1.28122099

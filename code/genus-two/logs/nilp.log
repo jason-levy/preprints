@@ -1,0 +1,28 @@
+n=3  dim V=5
+  (3,)               d=0     dimO=  3 dim p>=2=  2  a=d-dim p>=2=-2     exponent dimV-d=5
+  (2, 1)             d=1/2   dimO=  2 dim p>=2=  1  a=d-dim p>=2=-1/2   exponent dimV-d=9/2
+  (1, 1, 1)          d=0     dimO=  0 dim p>=2=  0  a=d-dim p>=2=0      exponent dimV-d=5
+n=5  dim V=14
+  (5,)               d=0     dimO= 10 dim p>=2=  6  a=d-dim p>=2=-6     exponent dimV-d=14
+  (4, 1)             d=3/2   dimO=  9 dim p>=2=  5  a=d-dim p>=2=-7/2   exponent dimV-d=25/2
+  (3, 2)             d=2     dimO=  8 dim p>=2=  4  a=d-dim p>=2=-2     exponent dimV-d=12
+  (3, 1, 1)          d=2     dimO=  7 dim p>=2=  4  a=d-dim p>=2=-2     exponent dimV-d=12
+  (2, 2, 1)          d=2     dimO=  6 dim p>=2=  3  a=d-dim p>=2=-1     exponent dimV-d=12
+  (2, 1, 1, 1)       d=3/2   dimO=  4 dim p>=2=  1  a=d-dim p>=2=1/2    exponent dimV-d=25/2
+  (1, 1, 1, 1, 1)    d=0     dimO=  0 dim p>=2=  0  a=d-dim p>=2=0      exponent dimV-d=14
+n=7  dim V=27
+  (7,)               d=0     dimO= 21 dim p>=2= 12  a=d-dim p>=2=-12    exponent dimV-d=27
+  (6, 1)             d=5/2   dimO= 20 dim p>=2= 11  a=d-dim p>=2=-17/2  exponent dimV-d=49/2
+  (5, 2)             d=4     dimO= 19 dim p>=2= 10  a=d-dim p>=2=-6     exponent dimV-d=23
+  (5, 1, 1)          d=4     dimO= 18 dim p>=2= 10  a=d-dim p>=2=-6     exponent dimV-d=23
+  (4, 3)             d=9/2   dimO= 18 dim p>=2=  9  a=d-dim p>=2=-9/2   exponent dimV-d=45/2
+  (4, 2, 1)          d=5     dimO= 17 dim p>=2=  9  a=d-dim p>=2=-4     exponent dimV-d=22
+  (4, 1, 1, 1)       d=9/2   dimO= 15 dim p>=2=  7  a=d-dim p>=2=-5/2   exponent dimV-d=45/2
+  (3, 3, 1)          d=5     dimO= 16 dim p>=2=  9  a=d-dim p>=2=-4     exponent dimV-d=22
+  (3, 2, 2)          d=5     dimO= 15 dim p>=2=  7  a=d-dim p>=2=-2     exponent dimV-d=22
+  (3, 2, 1, 1)       d=5     dimO= 14 dim p>=2=  6  a=d-dim p>=2=-1     exponent dimV-d=22
+  (3, 1, 1, 1, 1)    d=4     dimO= 11 dim p>=2=  6  a=d-dim p>=2=-2     exponent dimV-d=23
+  (2, 2, 2, 1)       d=9/2   dimO= 12 dim p>=2=  6  a=d-dim p>=2=-3/2   exponent dimV-d=45/2
+  (2, 2, 1, 1, 1)    d=4     dimO= 10 dim p>=2=  3  a=d-dim p>=2=1      exponent dimV-d=23
+  (2, 1, 1, 1, 1, 1) d=5/2   dimO=  6 dim p>=2=  1  a=d-dim p>=2=3/2    exponent dimV-d=49/2
+  (1, 1, 1, 1, 1, 1, 1) d=0     dimO=  0 dim p>=2=  0  a=d-dim p>=2=0      exponent dimV-d=27

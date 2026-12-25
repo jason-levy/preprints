@@ -1,0 +1,16 @@
+Pf check C=+0.30 R=1.10: closed +2.687954   quadrature +2.687954
+Pf check C=-0.70 R=0.90: closed -2.410715   quadrature -2.410715
+Pf check C=+0.05 R=2.50: closed +2.574976   quadrature +2.574976
+Pf check C=+1.50 R=3.00: closed +2.315679   quadrature +2.315679
+grid (16, 12, 16): base F=0.70710678  Ll=0.49012907  LC=0.00000000  Lt=0.49012907
+   torus(1.6,0.7)  dF=+5.00e-07  dLl=-0.119788  dLC=-0.082187  dLt=-0.160881   d(2Ll+LC-2Lt)=-1.11e-16
+   unip K01        dF=+2.13e-07  dLl=-0.104949  dLC=-0.072058  dLt=-0.140978   d(2Ll+LC-2Lt)=+4.44e-16
+   unip K02-K13    dF=+1.08e-06  dLl=-0.146076  dLC=-0.101210  dLt=-0.196681   d(2Ll+LC-2Lt)=+0.00e+00
+   mixed           dF=+6.86e-09  dLl=-0.088623  dLC=-0.059331  dLt=-0.118289   d(2Ll+LC-2Lt)=+0.00e+00
+   singular values [4.22726248e-01 1.46891080e-03 1.40106063e-16]; null vector (normalized to 2 in L_l): [ 2.  1. -2.]
+grid (24, 18, 24): base F=0.70710678  Ll=0.49012907  LC=0.00000000  Lt=0.49012907
+   torus(1.6,0.7)  dF=+2.63e-10  dLl=-0.119787  dLC=-0.082185  dLt=-0.160879   d(2Ll+LC-2Lt)=-4.44e-16
+   unip K01        dF=-7.17e-11  dLl=-0.104949  dLC=-0.072057  dLt=-0.140977   d(2Ll+LC-2Lt)=-5.55e-17
+   unip K02-K13    dF=+1.07e-09  dLl=-0.146074  dLC=-0.101205  dLt=-0.196677   d(2Ll+LC-2Lt)=-1.11e-16
+   mixed           dF=-5.95e-13  dLl=-0.088623  dLC=-0.059331  dLt=-0.118289   d(2Ll+LC-2Lt)=-3.33e-16
+   singular values [4.22720701e-01 1.46753294e-03 6.85363230e-17]; null vector (normalized to 2 in L_l): [ 2.  1. -2.]

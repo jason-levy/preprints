@@ -1,0 +1,5 @@
+r5 ++-+- seed 0 : max |Lam_K/2 - (log|s1-s2| - 2log2)| = 2.6e-12 (median 1.2e-15);  max |kappa/Q2 - 1| = 2.6e-12
+r5 +-+-+ seed 5 : max |Lam_K/2 - (log|s1-s2| - 2log2)| = 7.7e-12 (median 5.6e-15);  max |kappa/Q2 - 1| = 1.8e-12
+r3 -++          : max |Lam_K/2 - (log|s1-s2| - 2log2)| = 7.4e-12 (median 3.3e-15);  max |kappa/Q2 - 1| = 7.4e-12
+r3 +-+          : max |Lam_K/2 - (log|s1-s2| - 2log2)| = 7.2e-12 (median 4.2e-15);  max |kappa/Q2 - 1| = 9.6e-13
+r1 +            : max |Lam_K/2 - (log|s1-s2| - 2log2)| = 5.0e-13 (median 4.0e-15);  max |kappa/Q2 - 1| = 2.4e-13

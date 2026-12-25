@@ -1,0 +1,842 @@
+\documentclass[11pt]{article}
+\usepackage[margin=2.6cm]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{fancyvrb}
+\usepackage{xcolor}
+\usepackage{booktabs,longtable}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\newfontfamily\leanfont{DejaVu Sans Mono}[Scale=0.80]
+\usepackage{newunicodechar}
+\newfontfamily\fallbackfont{FreeMono}[Scale=0.85]
+\newunicodechar{ℓ}{{\fallbackfont ℓ}}
+\DefineVerbatimEnvironment{lean}{Verbatim}{formatcom=\leanfont,frame=leftline,framerule=0.6pt,rulecolor=\color{gray!60},xleftmargin=1em,fontsize=\small}
+\newcommand{\lc}[1]{{\leanfont #1}}
+\newtheorem{theorem}{Theorem}
+\newtheorem*{theorem*}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\R}{\mathbb{R}}\newcommand{\Q}{\mathbb{Q}}\newcommand{\Z}{\mathbb{Z}}\newcommand{\N}{\mathbb{N}}
+\newcommand{\la}{\langle}\newcommand{\ra}{\rangle}
+\newcommand{\p}{\mathfrak p}\newcommand{\f}{\mathfrak f}\newcommand{\aaa}{\mathfrak a}
+\newcommand{\Td}{\mathrm{Td}}
+\title{A Lean~4 formalization of the two-dimensional\\ local Euler--Maclaurin formula of Berline--Vergne,\\ for arbitrary complement maps}
+\author{Formalization notes}
+\date{}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We describe a complete, \texttt{sorry}-free Lean~4/Mathlib formalization of the local
+Euler--Maclaurin formula of N.~Berline and M.~Vergne (\emph{Local Euler--Maclaurin formula for
+polytopes}, Thm.~5.2) for rational convex polygons in $\R^2$, with the paper's orthogonal
+projection replaced by an arbitrary complement map. Along the way we formalize Brion's theorem
+(discrete and integral, Thm.~3.5), the two-dimensional case of the analyticity of $\mu$
+(Prop.~4.9) and of the exponential identity Thm.~4.11(e). As an application we prove
+$\sum_v\mu_v=1$ for lattice polygons and every complement map, and deduce Pick's theorem with
+the boundary lattice-point count. The document is written for a reader
+who knows the paper; every statement is accompanied by the verbatim Lean statement (extracted
+mechanically from the source, with proofs replaced by ``\lc{…}''), its file and line. References such as ``eq.~(defmu-induction)'' are to the \verb|\label| names in
+the authors' \TeX{} source of the paper.
+\end{abstract}
+
+\tableofcontents
+
+%======================================================================
+\section{Summary}
+
+\paragraph{The main theorem.}
+Let $P\subset\R^2$ be a convex polygon with rational vertices $v_i$ ($i\in\Z/n$, counterclockwise,
+no three collinear), edges $e_i=v_{i+1}-v_i$, and let $c$ be a \emph{complement map}: for every
+rational line $\R u$ a transverse vector $c(u)$. Then for every polynomial $h\in\R[x_0,x_1]$,
+\begin{equation}\label{eq:main}
+\sum_{x\in P\cap\Z^2} h(x)\;=\;\int_P h\,dx\;+\;\sum_i \ell_i\int_0^1\big(D(\mu_{e_i})h\big)(v_i+s e_i)\,ds
+\;+\;\sum_i \big(D(\mu_{v_i})h\big)(v_i),
+\end{equation}
+where $\ell_i$ is the lattice length of $e_i$ (so $\ell_i\int_0^1 g(v_i+se_i)\,ds=\int_{e_i}g\,dm_{e_i}$
+with the lattice-normalized measure of the paper), $\mu_{e_i}$, $\mu_{v_i}$ are the functions $\mu$
+of the transverse cones along the edge $e_i$ and at the vertex $v_i$ (defined with the complement
+map $c$ in place of the orthogonal projection), and $D(\mu)$ is the constant coefficient
+differential operator with symbol $\mu$. In Lean this is \lc{Brion2D.Polygon.local\_EM}:
+
+%%LEAN:local_EM%%
+
+\paragraph{List of formalized results.}
+\begin{center}
+\small
+\begin{tabular}{llll}
+\toprule
+& statement & paper & Lean name\\
+\midrule
+A & Brianchon--Gram identity for polygons & (used in 3.5) & \lc{Polygon.indicator\_identity}\\
+B & Brion, lattice points, in $\Q(z_1,z_2)$ & Thm.~3.5 & \lc{Polygon.brion}, \lc{brion\_explicit}\\
+C & Brion, integrals, formal & Thm.~3.5 & \lc{Polygon.mom\_brion}\\
+E & $\mu_v$ is a power series & Prop.~4.9 & \lc{Polygon.mu\_vertex\_analytic}\\
+F & exponential local E--M & Thm.~4.11(e) & \lc{Polygon.exp\_EM}\\
+G & local Euler--Maclaurin & Thm.~5.2 & \lc{Polygon.local\_EM}\\
+M & $\sum_i\mu_{v_i}=1$ for lattice polygons & (cf.\ Prop.~4.7) & \lc{Polygon.sum\_muV}\\
+N & $\sum_i\mu_{v_i}(0)$ independent of $c$ (rational $P$) & & \lc{Polygon.cornerSum\_indep}\\
+P & Pick's theorem, via any complement map & (Thm.~5.2, $h=1$) & \lc{Polygon.pick\_boundary\_of\_cm}\\
+Q & $\#(\partial P\cap\Z^2)=\sum_i\ell_i$ & & \lc{Polygon.card\_bdPts}\\
+U & closed form of $\mu_v$, unimodular vertex & \S7, (25)$^*$ & \lc{Polygon.muV\_unimodular}\\
+V & $\mu_v(0)$, unimodular vertex & \S7, (26)$^*$ & \lc{Polygon.constCoeff\_muV\_unimodular}\\
+\bottomrule
+\end{tabular}
+\end{center}
+All results are in dimension $2$, for rational polygons (C holds for all real polygons;
+M, P and Q for polygons with vertices in $\Z^2$; U and V at vertices whose tangent cone is
+unimodular). ${}^*$Equation numbers of arXiv:math/0507256v3. Brion's theorem in all three settings (B, C, and the version in \lc{KK} used for F) is an
+instance of one abstract statement (\S\ref{sec:method}).
+
+\paragraph{Trust base.} \lc{\#print axioms} for each of
+\lc{brion}, \lc{mom\_brion}, \lc{mu\_vertex\_analytic}, \lc{exp\_EM},
+\lc{local\_EM}, \lc{sum\_muV}, \lc{cornerSum\_indep}, \lc{pick\_boundary\_of\_cm},
+\lc{card\_bdPts}, \lc{muV\_unimodular}, \lc{constCoeff\_muV\_ofScalarProduct} reports exactly \lc{[propext, Classical.choice, Quot.sound]}, the standard axioms
+of Lean/Mathlib. There is no \texttt{sorry} anywhere in the project. The project builds with
+toolchain \lc{leanprover/lean4:v4.37.0-rc1} and Mathlib commit
+\lc{8022e4db60a0ecf6bdf1168e1dcb3d6e07497b2a}.
+
+\paragraph{Fully elaborated statements.} The following is the verbatim output of
+\lc{\#check} and \lc{\#print axioms} on the main results (run against the final build; long lines are wrapped):
+
+%%CHECKS%%
+
+\paragraph{Reading the excerpts.} Excerpts below are copied mechanically from the source with
+proofs replaced by ``\lc{…}''. Declarations inside \lc{namespace Polygon} take the section
+variables \lc{\{n : ℕ\} [NeZero n] (P : Polygon ℚ n) (cm : ComplementMap)} (in
+\lc{Polygon.lean} and the first part of \lc{Boundary.lean}: \lc{Polygon K n} over an ordered
+field; in \lc{RealPolygon.lean}, \lc{FormalInt.lean}: \lc{Polygon ℝ n}; in parts of
+\lc{Pick.lean} and \lc{Boundary.lean} \lc{P} is implicit). Declarations in
+\lc{namespace DiffVal} take \lc{(V : DiffVal G R F)}. All variables appear explicitly in the
+\lc{\#check} output above.
+
+\paragraph{Files.}
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\lc{Polygon.lean} & determinant, polygons over an ordered field, Brianchon--Gram\\
+\lc{DiffVal.lean} & difference operators, abstract difference-operator valuations, abstract Brion\\
+\lc{GenFun.lean} & Laurent polynomials, lattice-sum valuations, $S$ in $\Q(z_1,z_2)$\\
+\lc{Brion.lean} & integer lattice data, primitive boxes, \lc{box\_sum}, lattice Brion (B)\\
+\lc{RealPolygon.lean} & pairing, parallelograms, real tangent cones and their boxes\\
+\lc{Complement.lean} & complement maps, the scalar product case\\
+\lc{Formal.lean} & graded series $A[[t]]$, Bernoulli and Todd series, residue lemmas\\
+\lc{Mu.lean} & $\mu_e$, $\Psi_v$, analyticity (E)\\
+\lc{FormalInt.lean} & moment series, formal integral Brion (C)\\
+\lc{ExpEM.lean} & $S$ in \lc{KK}, vertex recursion, exponential E--M (F)\\
+\lc{EM.lean} & differential operators, extraction, local E--M (G)\\
+\lc{Pick.lean} & $\mu$ of lattice cones at $0$, (S) and (H), M, N, Pick with $\sum_i\ell_i$\\
+\lc{Boundary.lean} & half-open edges, boundary count (Q), Pick with $\#(\partial P\cap\Z^2)$ (P)\\
+\lc{Unimodular.lean} & the closed form of $\mu_v$ at a unimodular vertex (U, V)\\
+\lc{Example.lean} & the triangle of Example 7.4 is a \lc{Polygon} (sanity check of hypotheses)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%======================================================================
+\section{Setting and dictionary}
+
+\subsection{Polygons}
+Throughout, $\det(a,b)=a_1b_2-a_2b_1$.
+
+%%LEAN:det%%
+
+A polygon is given by its vertices indexed by $\Z/n$; the convexity hypothesis is that every
+vertex other than $v_i,v_{i+1}$ lies \emph{strictly} to the left of the directed edge
+$v_i\to v_{i+1}$ (strictly convex, counterclockwise). The polygon itself (\lc{carrier}) is the
+intersection of the closed half-planes $H_i=\{L_i\ge 0\}$, $L_i(x)=\det(e_i,x-v_i)$, and the
+tangent (supporting) cone at $v_i$ is $C_i=H_{i-1}\cap H_i$. (That \lc{carrier} is the convex hull
+of the vertices is not needed and is not formalized.) The structure is generic in an ordered field
+$K$; rational polygons are \lc{Polygon ℚ n}, and \lc{Polygon.toReal} views them in $\R^2$.
+
+%%LEAN:Polygon%%
+%%LEAN:Polygon.e%%
+%%LEAN:Polygon.L%%
+%%LEAN:Polygon.halfPlane%%
+%%LEAN:Polygon.carrier%%
+%%LEAN:Polygon.cone%%
+%%LEAN:toReal%%
+
+The lattice is $\Z^2$ (\lc{Lat := ℤ × ℤ}), embedded by \lc{toQ} into $\Q^2$ and by
+\lc{cR} into $\R^2$. The lattice points of $P$ are \lc{P.latPts}; the following lemmas
+identify them with $P\cap\Z^2$, both for the rational and the real polygon:
+
+%%LEAN:latPts%%
+%%LEAN:mem_latPts%%
+%%LEAN:toQ_mem_carrier_iff%%
+
+\subsection{Complement maps}
+In dimension $2$ the only proper nonzero rational subspaces are lines, and a complement map is
+simply a choice, for every rational line $\R u$, of a transverse line, recorded by a vector
+$c(u)$ with $\det(u,c(u))\neq0$; the field \lc{line\_invariant} says that the chosen line
+depends only on $\R u$. It is not needed for Theorems E--G (for the edge $e_j$ we always use
+$w_j:=c(e_j)$), but it is used in \S\ref{sec:pick} to compare the edge functions of $u$, $-u$ and
+of positive multiples of $u$. The paper's choice, the $Q$-orthogonal complement for a
+rational scalar product $Q$, is \lc{ComplementMap.ofScalarProduct}.
+
+%%LEAN:ComplementMap%%
+%%LEAN:ScalarProduct%%
+%%LEAN:ofScalarProduct%%
+
+\begin{remark}[How the complement map enters]\label{rem:compl}
+For an edge with primitive direction $u$, $(\R^2/\R u)^*=u^\perp$ is spanned by $\det(u,\cdot)$,
+which generates the dual of the quotient lattice $\Z^2/\Z u\cong\Z$. A function $\varphi(y)$ on
+$(\R^2/\R u)^*$, $y\mapsto y\det(u,\cdot)$, is extended to $\R^{2*}$ by
+$\xi\mapsto\varphi\big(\la\xi,w\ra/\det(u,w)\big)$, $w=c(u)$: this is the composition with the
+projection $\R^{2*}\to u^\perp$ whose kernel is $w^\perp$, i.e.\ $\xi$ is sent to the unique element
+of $u^\perp$ agreeing with $\xi$ on $w$. For $w$ the $Q$-orthogonal vector this is exactly the
+paper's orthogonal projection $\mathrm{proj}_{L^\perp}$.
+\end{remark}
+
+\subsection{Dictionary}
+\begin{longtable}{p{0.42\textwidth}p{0.52\textwidth}}
+\toprule
+paper & Lean\\
+\midrule
+$S(\p)(\xi)$, rational function of $z=e^\xi$ & \lc{genFun.val (ind s) : K}, $K=\mathrm{Frac}\,\Q[\Z^2]$\\
+$S(\p)$ as a formal series & \lc{epsVal.val (ind s) : KK}\\
+$I(\p)$ as a formal series & \lc{fInt.val f : KK}, \lc{mom f : PS} (moment generating series)\\
+functions of $\xi$ near $0$ & graded elements of \lc{PS = A⟦t⟧}, \lc{A = ℝ[ξ₀,ξ₁]}\\
+meromorphic functions near $0$ & elements of \lc{KK = Frac(PS)}\\
+$e^{\la\xi,m\ra}$ & \lc{E m}\\
+$\la \xi,m\ra$ (times $t$) & \lc{linG m} (\lc{tl m = t·linG m})\\
+$\mu(s+\R_+)$ in dim.~1 (eq.~(\ref{eq:B})) & \lc{Bser τ}, $\tau=\lceil s\rceil-s$\\
+$\mu(\t(\p,\f))$ for an edge $\f=e_j$ & \lc{P.muEG cm j} (\lc{= P.muE cm linG j})\\
+$\mu(\t(\p,v))$ for a vertex $v=v_i$ & \lc{P.muV cm i}\\
+$D(\Phi)$ & \lc{Dop Φ}\\
+$dm_\f$ on the edge $e_i$ & $\ell_i\,ds$ on $[0,1]$, \lc{P.len i}\\
+\bottomrule
+\end{longtable}
+
+%======================================================================
+\section{The method of difference operators}\label{sec:method}
+
+All Brion theorems are proved by one algebraic device, which replaces the
+Lawrence--Khovanskii--Pukhlikov existence theorem (Props.~3.1, 3.2) by a definition, and which
+is formalized once (\lc{DiffVal.lean}). Write $\Delta_vf(x)=f(x)-f(x-v)$ (\lc{diff}, for functions
+on any abelian group). A \lc{DiffVal} consists of a class of ``good'' functions closed under
+$+$, $-$ and every $\Delta_v$, an additive map $T$ on good functions with values in a field, and
+$\epsilon$ with the translation rule $T(\Delta_vf)=(1-\epsilon(v))\,T(f)$; the \emph{allowed}
+directions are those with $1-\epsilon(v)\ne0$. There are three instances:
+\begin{center}
+\begin{tabular}{lllll}
+\toprule
+instance & functions & good & $T(f)$ & $1-\epsilon(v)$\\
+\midrule
+\lc{genFun} & $\Z^2\to\Q$ & finite support & $\sum_x f(x)z^x\in\Q(z_1,z_2)$ & $1-z^v$\\
+\lc{epsVal} & $\Z^2\to\Q$ & finite support & $\sum_x f(x)E(x)\in$ \lc{KK} & $1-E(v)$\\
+\lc{fInt} & $\R^2\to\R$ & all moments finite & moment series $M(f)\in$ \lc{KK} & $1-E(v)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The first two are \lc{latVal φ} for the ring maps $\varphi:\Q[\Z^2]\to K$ (inclusion) and
+$\varphi:\Q[\Z^2]\to$ \lc{KK}, $z^m\mapsto E(m)$ (\lc{epsHom}). A function $f$ is
+\emph{admissible} (\lc{Adm}) if $\Delta_{v_1}\cdots\Delta_{v_k}f$ is good for some allowed
+$v_1,\dots,v_k$, and then
+\[ \mathrm{val}(f)=\frac{T(\Delta_{v_1}\cdots\Delta_{v_k}f)}{\prod_j(1-\epsilon(v_j))}. \]
+Since the $\Delta$'s commute, the translation rule shows that this does not depend on the list
+(\lc{val\_eq}). The valuation is additive on admissible functions (\lc{val\_add}, \lc{val\_sum}),
+extends $T$ (\lc{val\_of\_good}), and vanishes whenever $\Delta_vf=0$ for an allowed $v$
+(\lc{val\_eq\_zero\_of\_invariant}). The indicator of a half-plane or of the plane is invariant
+under translation along the boundary, so its valuation is $0$: this is the ``polyhedra
+containing lines'' clause of Props.~3.1/3.2, and it is all we need. In this form Brion's theorem
+is a statement about any \lc{DiffVal}:
+
+\begin{theorem*}[abstract Brion, \lc{DiffVal.val\_brion}]
+If $f_P=\sum_if_{C_i}-\sum_if_{H_i}+1$, each $f_{C_i}$ is admissible, each $f_{H_i}$ is invariant
+under an allowed translation, and some translation is allowed, then
+$\mathrm{val}(f_P)=\sum_i\mathrm{val}(f_{C_i})$.
+\end{theorem*}
+The cones are made admissible by the box lemma \lc{diff\_diff\_quadrant}: if translation by $q$
+lowers $\alpha$ by $c_1$ and fixes $\beta$, and translation by $p$ fixes $\alpha$ and lowers $\beta$ by
+$c_2$, then $\Delta_p\Delta_q[\alpha\ge0,\beta\ge0]=[0\le\alpha<c_1,\ 0\le\beta<c_2]$.
+
+%%LEAN:diff%%
+%%LEAN:DiffVal%%
+%%LEAN:Adm%%
+%%LEAN:val%%
+%%LEAN:val_eq%%
+%%LEAN:val_eq_zero_of_invariant%%
+%%LEAN:val_brion%%
+%%LEAN:diff_diff_quadrant%%
+%%LEAN:latVal%%
+%%LEAN:genFun%%
+
+%======================================================================
+\section{Brianchon--Gram and Brion}
+
+\begin{theorem}[A, \lc{indicator\_identity}]
+For every $x\in K^2$:
+$\chi_P(x)=\sum_i\chi_{C_i}(x)-\sum_i\chi_{H_i}(x)+1$.
+\end{theorem}
+%%LEAN:indicator_identity%%
+
+\noindent\emph{Proof.} Put $a_i=[x\in H_i]$; then $[x\in C_i]=a_{i-1}a_i$ and the right side is
+$1-\#\{i:a_i=1,\,a_{i-1}=0\}$. If $x\in P$ all $a_i=1$. Otherwise (1) some $a_i=1$, because
+$\sum_iL_i(x)=2\,\mathrm{Area}(P)>0$ is constant (\lc{sum\_L}, \lc{area2\_pos}); (2) by a
+cyclic-sequence argument there is a switch $a_{i-1}=0,\ a_i=1$ (\lc{exists\_switch}); (3) it is
+unique: at a switch all vertices lie weakly to the right of the line from $v_i$ towards $x$,
+strictly for $v_m$, $m\notin\{i,i+1\}$ (a 2D Cramer identity, \lc{tangent\_side}), and two
+switches give contradictory signs (\lc{switch\_unique}). \qed
+
+\begin{theorem}[B, \lc{brion}, \lc{brion\_explicit}]
+In $\Q(z_1,z_2)$: $S(P)=\sum_i S(C_i)$, where $S(X)$ is the generating function of
+$X\cap\Z^2$; explicitly
+\[\sum_{x\in P\cap\Z^2}z^x=\sum_i\frac{\sum_{x\in\Pi_i\cap\Z^2}z^x}{(1-z^{b_i})(1-z^{a_i})},\]
+where $a_i=u_i$, $b_i=-u_{i-1}$ are the primitive integer vectors along the edges at $v_i$ and
+$\Pi_i=v_i+[0,1)a_i+[0,1)b_i$. The same holds for every lattice-sum valuation (\lc{brion\_val}).
+\end{theorem}
+%%LEAN:ind%%
+%%LEAN:brion_val%%
+%%LEAN:brion%%
+%%LEAN:brion_explicit%%
+
+\noindent\emph{Proof.} Apply \lc{val\_brion} to the identity A restricted to $\Z^2$
+(\lc{ind\_carrier\_eq}). $\chi_{H_i}$ and $1$ are invariant under a nonzero integer vector along
+$e_i$ (\lc{diff\_ind\_halfPlane}). For $\chi_{C_i}$, with $F_a(x)=\det(a,x-v_i)$ and
+$F_b(x)=\det(x-v_i,b)$ (\lc{Fa}, \lc{Fb}, positive multiples of $L_i$, $L_{i-1}$), translation by
+$a$ lowers $F_b$ by $D=\det(a,b)$ and fixes $F_a$, and symmetrically, so $\Delta_b\Delta_a\chi_{C_i}$
+is the indicator of $\Pi_i$ (\lc{diffs\_ind\_cone\_prim}, via \lc{diffs\_quadrant}), which has finite
+support. \qed
+
+%======================================================================
+\section{Brion for integrals}
+
+The integral counterpart of B is proved in its formal version, in the fraction field of
+$A[[t]]$; the statement for real $\xi$ is not needed and is not formalized.
+
+\begin{theorem}[C, \lc{mom\_brion}]
+In $\mathrm{Frac}(A[[t]])$ (see \S\ref{sec:formal}), for every real convex polygon,
+\[M(P)=\sum_i\frac{\det(e_{i-1},e_i)\,E(v_i)}{t\la\xi,e_i\ra\cdot t\la\xi,-e_{i-1}\ra},\]
+with no condition on $\xi$, where $M(P)=\sum_k t^k\int_P\la\xi,x\ra^k/k!\,dx$.
+\end{theorem}
+%%LEAN:mom%%
+%%LEAN:momPoly%%
+%%LEAN:mom_brion%%
+
+\noindent\emph{Proof.} \lc{val\_brion} for the instance \lc{fInt} ($T=M$), applied to the
+Brianchon--Gram identity for real indicators (\lc{indR\_carrier\_eq}); half-planes and the
+plane are invariant under $e_i$ (\lc{diff\_indR\_halfPlane}), and with $p=-e_{i-1}$, $q=e_i$ the
+box lemma gives $\Delta_p\Delta_q\chi_{C_i}=\chi_{v_i+[0,1)e_i+[0,1)(-e_{i-1})}$
+(\lc{diffs\_indR\_cone}). Identities between series in $A[[t]]$ are checked
+after substituting an arbitrary point $\xi=\eta$ (\lc{ps\_ext}); this reduces the translation
+rule \lc{mom\_shift} $M(f(\cdot-v))=E(v)M(f)$ to the binomial theorem, and the parallelogram
+\lc{mom\_para}
+$M(c+[0,1)u+[0,1)w)=|\det(u,w)|E(c)F(t\la\xi,u\ra)F(t\la\xi,w\ra)$, $F(y)=(e^y-1)/y$, to
+$\int_0^1(a+bs)^k/k!\,ds=[t^k]e^{at}F(bt)$ applied twice. Then
+$1-E(m)=-t\la\xi,m\ra F(t\la\xi,m\ra)$ gives the cone term (\lc{fInt\_cone}). \qed
+
+%%LEAN:ps_ext%%
+%%LEAN:mom_shift%%
+%%LEAN:mom_para%%
+%%LEAN:fInt%%
+
+%======================================================================
+\section{Formal framework}\label{sec:formal}
+
+We never use meromorphic or analytic functions. A function of $\xi\in\R^2$ near $0$ is
+represented by a formal power series $\sum_\alpha c_\alpha\xi^\alpha$, encoded in
+$A[[t]]$, $A=\R[\xi_0,\xi_1]$, as $\sum_k t^k\big(\sum_{|\alpha|=k}c_\alpha\xi^\alpha\big)$;
+the encoded series are exactly the \lc{Graded} ones. Meromorphic functions such as
+$1/\la\xi,a\ra$ are elements of the fraction field \lc{KK}; ``$\mu$ is analytic'' becomes
+``$\mu$ lies in (the image of) $A[[t]]$ and is graded''. Substituting a point,
+\lc{ev x : PS →+* ℝ⟦t⟧}, restricts to the line $\R x$.
+
+%%LEAN:A%%
+%%LEAN:PS%%
+%%LEAN:KK%%
+%%LEAN:Graded%%
+%%LEAN:lscale%%
+%%LEAN:ev%%
+%%LEAN:linG%%
+%%LEAN:E%%
+%%LEAN:tl%%
+%%LEAN:Fser%%
+
+The one-dimensional $\mu$ (paper, eq.~(mudim1)):
+\begin{equation}\label{eq:B}
+\mu(-\tau+\R_+)(y)=B_\tau(y)=\frac{e^{\tau y}}{1-e^y}+\frac1y=-\sum_{n\ge0}\frac{b(n+1,\tau)}{(n+1)!}y^n,
+\qquad 0\le\tau<1,
+\end{equation}
+and the Todd series $\Td(y)=y/(e^y-1)$.
+
+%%LEAN:Bser%%
+%%LEAN:Bser_spec%%
+%%LEAN:Td%%
+%%LEAN:Td_spec%%
+
+%======================================================================
+\section{The functions $\mu$}
+
+\subsection{Edges}
+Let $u_j$ be the primitive integer vector along $e_j$ (\lc{pu}; the lattice data of this section
+live in \lc{Brion.lean}, where they are also used for B), $w_j=c(e_j)$, and
+$s_j=\det(u_j,v_j)\in\Q$. $P$ lies in $\{\det(u_j,x)\ge s_j\}$, so the transverse cone along
+$e_j$ is the half-line $s_j+\R_+$ in $\R^2/\R u_j\cong\R$ (coordinate $\det(u_j,\cdot)$, lattice
+$\Z$). Translating by $\lceil s_j\rceil$, its $\mu$ is $B_{\tau_j}$, $\tau_j=\lceil s_j\rceil-s_j$,
+extended by Remark~\ref{rem:compl}:
+\[\mu_{e_j}(\xi)=B_{\tau_j}\big(\la\xi,w_j\ra/\det(u_j,w_j)\big).\]
+%%LEAN:prim%%
+%%LEAN:pu%%
+%%LEAN:sv%%
+%%LEAN:tau%%
+%%LEAN:uR%%
+%%LEAN:wR%%
+%%LEAN:muE%%
+%%LEAN:muEG%%
+
+\subsection{Vertices: the series $\Psi_i$}
+At $v_i$ put $a=u_i$, $b=-u_{i-1}$ (primitive generators of $C_i$), $D=\det(a,b)\in\Z_{>0}$
+(\lc{Dz}), and let $\Pi_i=v_i+[0,1)a+[0,1)b$. Then (lattice-point version of
+eq.~(Sparallelepiped))
+$S(C_i)=N_i/\big((1-e^{\la\xi,a\ra})(1-e^{\la\xi,b\ra})\big)$, $N_i=\sum_{x\in\Pi_i\cap\Z^2}e^{\la\xi,x\ra}$,
+and with the lattice-normalized measures $I(v_i+\R_+a)=-e^{\la\xi,v_i\ra}/\la\xi,a\ra$,
+$I(v_i+\R_+b)=-e^{\la\xi,v_i\ra}/\la\xi,b\ra$, $I(C_i)=D\,e^{\la\xi,v_i\ra}/(\la\xi,a\ra\la\xi,b\ra)$.
+The defining relation (paper, eq.~(defmu-induction))
+\begin{equation}\label{eq:rec}
+S(C_i)=e^{\la\xi,v_i\ra}\mu_{v_i}+\mu_{e_i}I(v_i+\R_+a)+\mu_{e_{i-1}}I(v_i+\R_+b)+I(C_i)
+\end{equation}
+is, after multiplication by $t^2\la\xi,a\ra\la\xi,b\ra e^{-\la\xi,v_i\ra}$ and using
+$t\la\xi,a\ra/(1-e^{t\la\xi,a\ra})=-\Td(t\la\xi,a\ra)$,
+\begin{equation}\label{eq:Psi}
+t^2\la\xi,a\ra\la\xi,b\ra\,\mu_{v_i}=\Psi_i:=\Big(\sum_{x\in\Pi_i\cap\Z^2}e^{t\la\xi,x-v_i\ra}\Big)\Td(t\la\xi,a\ra)\Td(t\la\xi,b\ra)-D+t\la\xi,b\ra\,\mu_{e_i}+t\la\xi,a\ra\,\mu_{e_{i-1}}.
+\end{equation}
+In Lean $\Psi_i$ (\lc{Psi}) is defined for an arbitrary linear ``frame'' $f$ ($f=$ \lc{linG} gives
+$\la\xi,\cdot\ra$; \lc{linL i} gives the local coordinates of \S\ref{sec:res}), $\mu_{v_i}$
+(\lc{muV}) is the (unique, \lc{muV\_unique}) power series with $t^2\la\xi,a\ra\la\xi,b\ra\mu_{v_i}=\Psi_i$,
+whose existence is Theorem E, and the equivalence of (\ref{eq:Psi}) with the paper's
+(\ref{eq:rec}) is the cleared-denominator identity \lc{vertex\_PS} (\S\ref{sec:exp}).
+
+%%LEAN:va%%
+%%LEAN:vb%%
+%%LEAN:Dz%%
+%%LEAN:Fa%%
+%%LEAN:Fb%%
+%%LEAN:boxSet%%
+%%LEAN:aR%%
+%%LEAN:bR%%
+%%LEAN:Psi%%
+%%LEAN:muV%%
+%%LEAN:Psi_eq_muV%%
+%%LEAN:muV_unique%%
+
+\subsection{Analyticity}\label{sec:res}
+
+\begin{theorem}[E, \lc{mu\_vertex\_analytic}; Prop.~4.9 in dimension 2]
+For every rational polygon, complement map and vertex, $\Psi_i$ is divisible by
+$t^2\la\xi,a\ra\la\xi,b\ra$ in $A[[t]]$, with graded quotient. Equivalently, $\mu_{v_i}$ is a
+power series in $\xi$.
+\end{theorem}
+%%LEAN:mu_vertex_analytic%%
+
+\noindent\emph{Proof} (the paper's residue argument, made explicit).
+\begin{enumerate}
+\item \emph{Local coordinates.} With $\xi_0'=\la\xi,a\ra$, $\xi_1'=\la\xi,b\ra$, every
+$\la\xi,m\ra$ is $\frac{\det(m,b)}{D}\xi_0'+\frac{\det(a,m)}{D}\xi_1'$ (\lc{linL}); the algebra map
+\lc{iota} sending $\xi'_0,\xi'_1$ to $\la\xi,a\ra,\la\xi,b\ra$ carries $\Psi_i$ in the local frame
+to $\Psi_i$ in the global frame (\lc{iota\_linL}, \lc{map\_Psi}) and preserves gradedness. So it
+suffices to divide by $t^2\xi'_0\xi'_1$ in local coordinates.
+\item \emph{Division lemma} (\lc{exists\_graded\_quotient}, \lc{eq\_XY\_mul\_div}): a homogeneous
+polynomial of degree $k$ vanishing at one nonzero point of each coordinate axis has its
+coefficients of $\xi_0^k$ and $\xi_1^k$ equal to $0$, hence is divisible by $\xi_0\xi_1$; for
+$k<2$ it is $0$. Applied coefficientwise to a graded series vanishing on both axes, this gives a
+graded quotient by $t^2\xi_0\xi_1$.
+\item \emph{Restriction to $\la\xi,a\ra=0$} (\lc{ev\_axis1}, evaluation at local point $(0,D)$,
+i.e.\ $\la\xi,m\ra=\det(a,m)$). The term $t\la\xi,a\ra\mu_{e_{i-1}}$ dies, $\Td(t\la\xi,a\ra)$
+becomes $1$, $\Td(t\la\xi,b\ra)$ becomes $\Td(Dt)$, and --- whatever the complement map ---
+$\la\xi,w_i\ra/\det(u_i,w_i)$ becomes $\det(a,w_i)/\det(a,w_i)=1$, so $\mu_{e_i}$ becomes
+$B_{\tau_i}(t)$. The lattice points of $\Pi_i$ project bijectively under $\det(a,\cdot)$ onto
+$\lceil s_i\rceil,\dots,\lceil s_i\rceil+D-1$ (\lc{box\_sum}, using that $a$ is primitive: Bézout
+for surjectivity, $\ker\det(a,\cdot)\cap\Z^2=\Z a$ for injectivity). Hence
+\[\mathrm{ev}(\Psi_i)=\Big(\sum_{j<D}e^{(\tau_i+j)t}\Big)\Td(Dt)-D+Dt\,B_{\tau_i}(t),\]
+which vanishes by the one-dimensional identity \lc{residue\_1d}
+$\big(\sum_{j<D}e^{(\tau+j)t}\big)\Td(Dt)=D(1-tB_\tau(t))$.
+\item \emph{Restriction to $\la\xi,b\ra=0$} (\lc{ev\_axis0}) is symmetric, with the edge $e_{i-1}$,
+$u_{i-1}=-b$, $s_{i-1}=\det(u_{i-1},v_i)$ (\lc{sv\_pred}) and $\tau_{i-1}$. \qed
+\end{enumerate}
+%%LEAN:linL%%
+%%LEAN:iota%%
+%%LEAN:residue_1d%%
+%%LEAN:box_sum%%
+%%LEAN:exists_graded_quotient%%
+%%LEAN:ev_axis1%%
+%%LEAN:ev_axis0%%
+
+\begin{remark}
+Unlike the paper, the proof needs neither the valuation property of $\mu$ (Prop.~4.7) nor a
+subdivision into unimodular cones: in dimension $2$ every tangent cone is simplicial, and the
+residue computation works directly for primitive (not necessarily unimodular) generators.
+\end{remark}
+
+%======================================================================
+\section{The exponential formula}\label{sec:exp}
+
+\begin{theorem}[F, \lc{exp\_EM}; Thm.~4.11(e) in dimension 2]
+In $A[[t]]$:
+\[\sum_{x\in P\cap\Z^2}E(x)=M(P)+\sum_i\mu_{e_i}\,M(e_i)+\sum_iE(v_i)\,\mu_{v_i},\]
+where $M(e_i)=\ell_iE(v_i)F(t\la\xi,e_i\ra)$ is the lattice-normalized exponential integral over the
+edge (\lc{Me}; \lc{Me\_mul\_tl}: $M(e_i)\cdot t\la\xi,u_i\ra=E(v_{i+1})-E(v_i)$).
+\end{theorem}
+%%LEAN:Me%%
+%%LEAN:Me_mul_tl%%
+%%LEAN:exp_EM%%
+
+\noindent\emph{Proof.} (i) \emph{B in} \lc{KK} (\lc{brion\_KK}). Theorem B for the lattice-sum
+valuation \lc{epsVal} ($z^m\mapsto E(m)$, \lc{epsHom}) gives $\sum_xE(x)=\sum_iS(C_i)$ in \lc{KK},
+with $S(C_i)=N_i/((1-E(b))(1-E(a)))$ (\lc{epsVal\_cone\_prim}).
+(ii) \emph{Vertex recursion} (\lc{vertex\_PS}): from $t^2\la\xi,a\ra\la\xi,b\ra\mu_{v_i}=\Psi_i$
+and $\Td(t\la\xi,m\ra)(E(m)-1)=t\la\xi,m\ra$ one gets, with denominators cleared,
+\[N_i\cdot t\la\xi,a\ra t\la\xi,b\ra=(1-E(b))(1-E(a))\,E(v_i)\big(t^2\la\xi,a\ra\la\xi,b\ra\mu_{v_i}+D-t\la\xi,b\ra\mu_{e_i}-t\la\xi,a\ra\mu_{e_{i-1}}\big),\]
+which is (\ref{eq:rec}); divided out in \lc{KK} this is \lc{vertex\_KK}. (iii) \emph{Summation}: the cone terms $DE(v_i)/(t^2\la\xi,a\ra\la\xi,b\ra)$
+sum to $M(P)$ by Theorem C (rescaling $a,b$ to $e_i,-e_{i-1}$, \lc{Dz\_eq}); the two ray terms
+at $v_{i+1}$ and $v_i$ along the edge $e_i$ combine, using $b_{i+1}=-a_i$ and a cyclic shift, to
+$\mu_{e_i}(E(v_{i+1})-E(v_i))/(t\la\xi,u_i\ra)=\mu_{e_i}M(e_i)$. Finally all terms lie in
+$A[[t]]$, which injects into \lc{KK}. \qed
+
+%%LEAN:epsHom%%
+%%LEAN:epsVal%%
+%%LEAN:brion_KK%%
+%%LEAN:vertex_PS%%
+%%LEAN:vertex_KK%%
+
+%======================================================================
+\section{The local Euler--Maclaurin formula}
+
+\subsection{Differential operators}
+For a graded series $F=\sum_k t^kF_k$, $F_k=\sum_{|\alpha|=k}F_\alpha\xi^\alpha$, the operator
+with symbol $F$ is $D(F)=\sum_\alpha F_\alpha\partial^\alpha$, $\partial^\alpha=
+\partial_0^{\alpha_0}\partial_1^{\alpha_1}$; on a polynomial $h$ only $|\alpha|\le\deg h$ contributes,
+so \lc{Dop F h} truncates at $\deg h$ (\lc{DopN N}: truncation at $N$). This is the paper's $D(\Phi)$:
+$D(F)e^{\la\xi,x\ra}=F(\xi)e^{\la\xi,x\ra}$ formally, and in particular
+$D(F)\la\eta,x\ra^d=\sum_kF_k(\eta)\frac{d!}{(d-k)!}\la\eta,x\ra^{d-k}$ (\lc{DopN\_linG\_pow}).
+
+%%LEAN:pdi%%
+%%LEAN:pdL%%
+%%LEAN:DopN%%
+%%LEAN:Dop%%
+%%LEAN:eval_DopN_linG_pow%%
+
+\subsection{Extraction}
+\begin{theorem}[G, \lc{local\_EM}; Thm.~5.2 in dimension 2]
+Formula (\ref{eq:main}) holds for every rational polygon, complement map and real polynomial $h$.
+\end{theorem}
+\noindent\emph{Proof.} Let $\mathcal L_N(h)$ be the difference of the two sides of
+(\ref{eq:main}) with $D$ truncated at order $N$ (\lc{Lfun}); it is linear in $h$.
+(1) For $h=\la\eta,x\ra^d$, $d\le N$, apply \lc{ev η} and take the coefficient of $t^d$ in
+Theorem F; multiplied by $d!$ each term becomes the corresponding term of (\ref{eq:main})
+(\lc{Lfun\_linG\_pow}): lattice points by $[t^d]e^{t\la\eta,x\ra}$, the polygon by the moment
+series, the vertices by \lc{eval\_DopN\_linG\_pow}, the edges by the same and
+$\int_0^1[t^d]G(t)e^{t(a+bs)}ds=[t^d]G(t)e^{at}F(bt)$ (\lc{integral\_coeff}).
+(2) Expanding $\la\eta,x\ra^d=\sum_j\binom dj\eta_0^j\eta_1^{d-j}x_0^jx_1^{d-j}$, the binary form
+$\sum_j\binom dj\mathcal L_N(x_0^jx_1^{d-j})\eta_0^j\eta_1^{d-j}$ vanishes for all $\eta$, so each
+$\mathcal L_N(x_0^jx_1^{d-j})=0$ (\lc{Lfun\_monomial}). (3) By linearity $\mathcal L_N(h)=0$
+whenever $\deg h\le N$ (\lc{Lfun\_eq\_zero}); take $N=\deg h$. \qed
+
+%%LEAN:len%%
+%%LEAN:Lfun%%
+%%LEAN:Lfun_linG_pow%%
+%%LEAN:Lfun_monomial%%
+%%LEAN:Lfun_eq_zero%%
+
+%======================================================================
+\section{Pick's theorem from $\sum_v\mu_v=1$}\label{sec:pick}
+
+Throughout (except in Theorem N, which holds for rational polygons), $P$ is a convex lattice
+polygon (\lc{IsLattice}: every $v_i\in\Z^2$) and $c$ an arbitrary complement map. Then $\tau_j=0$ for every edge and $\mu_{e_j}=B_0(\la\xi,w_j\ra/\det(u_j,w_j))$.
+
+\begin{theorem}[M, \lc{sum\_muV}]
+$\sum_i\mu_{v_i}=1$ in $A[[t]]$.
+\end{theorem}
+\begin{theorem}[N, \lc{cornerSum\_indep}]
+For every rational polygon, $\sum_i\mu_{v_i}(0)$ does not depend on the complement map.
+\end{theorem}
+\begin{theorem}[P, \lc{pick\_boundary\_of\_cm}; Q, \lc{card\_bdPts}]
+For every complement map $c$, the local Euler--Maclaurin formula for $c$ with $h=1$ gives
+$\#(P\cap\Z^2)=\int_P1\,dx+\tfrac12\sum_i\ell_i+1$ (\lc{pick\_of\_cm}), and
+$\sum_i\ell_i=\#(\partial P\cap\Z^2)$, so
+\[\#(P\cap\Z^2)=\int_P1\,dx+\tfrac12\,\#(\partial P\cap\Z^2)+1.\]
+\end{theorem}
+\paragraph{Corner sum.} Put $\Sigma_c=\sum_i\big(D(\mu_{v_i})1\big)(v_i)=\sum_i\mu_{v_i}(0)$
+(\lc{cornerSum}). Since $D(F)1$ is the constant term of $F$ (\lc{Dop\_one}) and the constant
+term of $\mu_{e_i}=B_{\tau_i}(\cdot)$ is $-b_1(\tau_i)=\tfrac12-\tau_i$ whatever the complement map
+(\lc{coeff\_muEG\_eq}), Theorem G with $h=1$ gives, for \emph{every rational} polygon,
+\[\Sigma_c=\#(P\cap\Z^2)-\int_P1\,dx-\sum_i\ell_i\big(\tfrac12-\tau_i\big)\qquad(\lc{cornerSum\_eq}),\]
+so $\Sigma_c$ does not depend on $c$ (\lc{cornerSum\_indep}). For a lattice polygon
+$\tau_i=0$ and $\Sigma_c=1$ (\lc{cornerSum\_lattice}, the constant term of M), which gives
+\lc{pick\_of\_cm}. (The series $\mu_{v_i}$ themselves depend on $c$; for lattice polygons
+their sum does not, by M.) \lc{pick} and \lc{pick\_boundary} are the instances $c=$ \lc{stdCM}.
+The identification $\int_P1=\frac12\sum_i\det(v_i,v_{i+1})$ is not formalized.
+
+\paragraph{Boundary count (Q).} Over any ordered field, the half-open edge $[v_i,v_{i+1})$ is
+$\{y\in P:\ L_i(y)=0<L_{i+1}(y)\}$ (\lc{mem\_halfEdge\_iff}; a point with $L_i(y)=0$ is
+$v_i+te_i$ with $t=L_{i-1}(y)/\det(e_{i-1},e_i)$, \lc{on\_line}, and $L_m$ is affine along the edge
+with $L_m(v_k)\ge0$, $=0$ iff $k\in\{m,m+1\}$). These sets cover $\partial P$
+(\lc{halfEdge\_cover}: if also $L_{i+1}(y)=0$ then $y=v_{i+1}$) and are disjoint
+(\lc{halfEdge\_unique}). For a lattice polygon $e_i=\ell_iu_i$ with $\ell_i\in\N_{>0}$
+(\lc{edge\_lattice}, via \lc{detZ\_ker}), and $j\mapsto v_i+ju_i$ is a bijection from
+$\{0,\dots,\ell_i-1\}$ onto the lattice points of $[v_i,v_{i+1})$ (\lc{card\_halfEdgePts}).
+
+%%LEAN:IsLattice%%
+%%LEAN:sum_muV%%
+%%LEAN:cornerSum%%
+%%LEAN:cornerSum_eq%%
+%%LEAN:cornerSum_indep%%
+%%LEAN:cornerSum_lattice%%
+%%LEAN:pick_of_cm%%
+%%LEAN:bdPts%%
+%%LEAN:card_bdPts%%
+%%LEAN:pick_boundary_of_cm%%
+%%LEAN:mem_halfEdge_iff%%
+%%LEAN:halfEdge_unique%%
+%%LEAN:halfEdge_cover%%
+%%LEAN:halfEdgePts%%
+%%LEAN:edge_lattice%%
+%%LEAN:card_halfEdgePts%%
+
+\subsection{Lattice cones at the origin}
+No new analyticity is needed: the cones below only need $\mu$ as an element of \lc{KK}, because
+the final identity is about the polygon's own $\mu_{v_i}$, which are known to be power series (E).
+For $a,b\in\Z^2$ with $\det(a,b)>0$ let $K=\mathrm{cone}(a,b)=\{\det(x,b)\ge0,\ \det(a,x)\ge0\}$
+(\lc{coneF}); $\Delta_b\Delta_a[K]$ is the indicator of the half-open box $\{0\le\det(x,b),\det(a,x)<\det(a,b)\}$
+(\lc{diffs\_coneF}, from \lc{diffs\_quadrant}, like the polygon version
+\lc{diffs\_ind\_cone\_prim}). For the ray $\N c$ (\lc{rayF}) one has
+$\Delta_c[\N c]=[0]$, so $S(\N c)=1/(1-z^c)$; the half-plane $\{\det(u,\cdot)\ge0\}$ (\lc{hpF}) is
+$u$-invariant, so $S=0$. With the valuation \lc{epsVal} (values in \lc{KK}):
+\[S(a,b)=\frac{\sum_{x\in\mathrm{box}}E(x)}{(1-E(b))(1-E(a))}\ (\lc{SK}),\qquad R(c)=\frac1{1-E(c)}\ (\lc{RK}).\]
+
+%%LEAN:coneF%%
+%%LEAN:rayF%%
+%%LEAN:hpF%%
+%%LEAN:boxZ%%
+%%LEAN:SK%%
+%%LEAN:RK%%
+%%LEAN:epsVal_coneF%%
+%%LEAN:epsVal_rayF%%
+
+\paragraph{Indicator identities on $\Z^2$.} With $c$ primitive,
+$\N c=\{\det(x,c)=0,\ \det(a,x)\ge0\}$ whenever $\det(a,c)>0$ (\lc{mem\_ray\_iff}, via
+\lc{detZ\_ker}). Using the three-term relation $\det(a,x)\det(c,b)=\det(a,c)\det(x,b)+\det(a,b)\det(c,x)$
+(\lc{detZ\_plucker}) and a case split on the sign of $\det(x,c)$:
+\[[\mathrm{cone}(a,b)]=[\mathrm{cone}(a,c)]+[\mathrm{cone}(c,b)]-[\N c]\quad(\det(a,b),\det(a,c),\det(c,b)>0),\]
+\[[\mathrm{cone}(u,v)]+[\mathrm{cone}(v,-u)]=[\det(u,\cdot)\ge0]+[\N v]\quad(\det(u,v)>0).\]
+Applying \lc{epsVal} (additivity, \lc{val\_add}, \lc{val\_sub}) gives
+$S(a,b)=S(a,c)+S(c,b)-R(c)$ and $S(u,v)+S(v,-u)=R(v)$.
+
+%%LEAN:coneF_subdiv%%
+%%LEAN:coneF_halfPlane%%
+%%LEAN:SK_subdiv%%
+%%LEAN:SK_halfPlane%%
+
+\paragraph{The function $\mu$ of a cone.} Let $\varphi(u)=B_0(\la\xi,w\ra/\det(u,w))$ with
+$w=c(u)$ (\lc{phiS}; the edge function of the line $\R u$, seen from its left), and
+$\beta(c)=B_0(\la\xi,c\ra)$ (\lc{betaS}). From \lc{Bser\_spec},
+$B_0(\ell)=\frac1{t\ell}+\frac1{1-e^{t\ell}}$ in \lc{KK} (\lc{B0\_KK}); hence
+$\beta(c)=R(c)+\frac1{t\la\xi,c\ra}$ (\lc{betaS\_KK}: $\beta$ is $S+I$ of the ray), and
+$B_0(\ell)+B_0(-\ell)=1$ (\lc{B0\_pair}), whence $\beta(c)+\beta(-c)=1$ and, by
+\lc{line\_invariant}, $\varphi(u)+\varphi(-u)=1$ (\lc{phiS\_pair}). Define, as in
+$S(K)=\mu(K)+\mu_aI(\N a)+\mu_bI(\N b)+I(K)$ with $I(\N c)=-1/t\la\xi,c\ra$,
+$I(K)=\det(a,b)/(t^2\la\xi,a\ra\la\xi,b\ra)$,
+\[\mu(a,b)=S(a,b)+\frac{\varphi(a)}{t\la\xi,a\ra}+\frac{\varphi(-b)}{t\la\xi,b\ra}
+-\frac{\det(a,b)}{t\la\xi,a\ra\,t\la\xi,b\ra}\qquad(\lc{muK}).\]
+The integral terms are additive by $\det(a,b)\la\xi,c\ra=\det(c,b)\la\xi,a\ra+\det(a,c)\la\xi,b\ra$
+(\lc{lK\_cramer}); the integral valuation \lc{fInt} is never used. Field algebra (\lc{S\_field}, \lc{H\_field}) gives:
+
+\begin{theorem}[(S) \lc{muK\_subdiv}, (H) \lc{muK\_halfPlane}]
+For primitive $c$ with $\det(a,b),\det(a,c),\det(c,b)>0$: $\mu(a,b)=\mu(a,c)+\mu(c,b)-\beta(c)$.
+For primitive $v$ with $\det(u,v)>0$: $\mu(u,v)+\mu(v,-u)=\beta(v)$.
+\end{theorem}
+These are the 2D core of the valuation property (Prop.~4.7) for cones at a lattice point.
+
+%%LEAN:hl%%
+%%LEAN:phiS%%
+%%LEAN:betaS%%
+%%LEAN:lK%%
+%%LEAN:muK%%
+%%LEAN:B0_KK%%
+%%LEAN:B0_pair%%
+%%LEAN:phiS_pair%%
+%%LEAN:betaS_KK%%
+%%LEAN:lK_cramer%%
+%%LEAN:muK_subdiv%%
+%%LEAN:muK_halfPlane%%
+
+\subsection{The bridge}
+At a lattice vertex $v_i=w$ the primitive box is the box at $0$ translated by $w$
+(\lc{sum\_boxL\_eq}), $\tau=0$, and $\mu_{e_j}=\varphi(u_j)$ (\lc{muEG\_eq}, by
+\lc{line\_invariant}, since $u_j$ is a positive multiple of $e_j$). Dividing \lc{vertex\_KK} by
+$E(w)$ gives $\mu_{v_i}=\mu(T_i)$, $T_i=\mathrm{cone}(u_i,-u_{i-1})$ the tangent cone moved to
+the origin (\lc{muV\_eq\_muK}).
+
+%%LEAN:muEG_eq%%
+%%LEAN:sum_boxL_eq%%
+%%LEAN:muV_eq_muK%%
+
+\subsection{The function $G$ and the sum}
+Fix a primitive $d$ not parallel to any $u_i$; $d=(1,M)$, $M=1+\sum_i|u_{i,2}|$, works
+(\lc{exists\_dir}). For $u$ not parallel to $d$ put (\lc{Gf})
+\[G(u)=\mu(u,d)\ \text{if }\det(u,d)>0,\qquad G(u)=\beta(d)-\mu(d,u)\ \text{otherwise}.\]
+Then $G(-u)=G(u)$ by (H) (\lc{Gf\_neg}), and for primitive $a,b$ with $\det(a,b)>0$
+\[\mu(a,b)=G(a)-G(b)+\kappa,\quad \kappa=[\det(a,d)<0]\beta(a)+[\det(b,d)>0]\beta(b)-[\det(a,d)<0][\det(b,d)>0]\]
+(\lc{four\_case}): if $d$, $b$ or $a$ lies inside the relevant cone this is one application of (S)
+(with $c=d$ in $\mathrm{cone}(a,b)$, $c=b$ in $\mathrm{cone}(a,d)$, $c=a$ in $\mathrm{cone}(d,b)$);
+if $\det(a,d)<0<\det(b,d)$ then $-d\in\mathrm{cone}(a,b)$, and (S) with $c=-d$, (H) twice and
+$\beta(d)+\beta(-d)=1$ give it. Summing over $T_i=\mathrm{cone}(u_i,-u_{i-1})$, the $G$'s telescope
+($G(-u_{i-1})=G(u_{i-1})$, cyclic shift); with $N_i=[\det(u_i,d)<0]$ the $\beta$ terms pair up as
+$N_i(\beta(u_i)+\beta(-u_i))=N_i$, leaving $\sum_iN_i(1-N_{i-1})$, the number of sign changes
+$+\to-$ of $\det(u_i,d)$. There is exactly one (\lc{switch\_count}): existence by \lc{exists\_switch}
+since $\sum_i\det(e_i,d)=0$; uniqueness by \lc{switch\_unique} (used for Brianchon--Gram) at the point
+$x=v_0-Rd$, $R$ large, where $L_i(x)\ge0\iff\det(e_i,d)<0$.
+
+%%LEAN:Gf%%
+%%LEAN:kap%%
+%%LEAN:Gf_neg%%
+%%LEAN:four_case%%
+%%LEAN:exists_dir%%
+%%LEAN:switch_count%%
+%%LEAN:Dop_one%%
+%%LEAN:coeff_muEG_eq%%
+
+%======================================================================
+\section{The explicit formula at a unimodular vertex}\label{sec:unimod}
+
+Let $v=v_i$ be a vertex of a rational polygon whose tangent cone is \emph{unimodular}
+(\lc{IsUnimodular}): the primitive edge vectors $a=u_i$, $b=-u_{i-1}$ satisfy $\det(a,b)=1$
+(\lc{Dz i = 1}), so $(a,b)$ is a basis of $\Z^2$. Write $v=s_1a+s_2b$, so $s_2=\det(a,v)$ and
+$s_1=\det(v,b)$, which are the quantities $s_i$, $s_{i-1}$ of \lc{sv}, and put
+$\tau_1=\tau_{i-1}=\lceil s_1\rceil-s_1$, $\tau_2=\tau_i=\lceil s_2\rceil-s_2$, $y_c=t\la\xi,c\ra$.
+The primitive box at $v$ is then the single point $\lceil s_1\rceil a+\lceil s_2\rceil b
+=v+\tau_1a+\tau_2b$ (\lc{boxL\_unimodular}, \lc{cR\_boxPt}), and the vertex identity
+(\lc{vertex\_KK}) solved for $\mu_v$ gives:
+
+\begin{theorem}[U, \lc{muV\_unimodular}, \lc{muV\_unimodular\_PS}]
+In \lc{KK},
+\[\mu_v=\frac{e^{\tau_1y_a+\tau_2y_b}}{(1-e^{y_b})(1-e^{y_a})}+\frac{\mu_{e_i}}{y_a}
++\frac{\mu_{e_{i-1}}}{y_b}-\frac1{y_ay_b},\]
+and, without denominators, in $A[[t]]$,
+\[y_ay_b\,\mu_v=y_ay_b\,B_{\tau_1}(y_a)B_{\tau_2}(y_b)+y_b\big(\mu_{e_i}-B_{\tau_2}(y_b)\big)
++y_a\big(\mu_{e_{i-1}}-B_{\tau_1}(y_a)\big).\]
+\end{theorem}
+The first form is the formula of the paper with the complement map in place of the orthogonal
+projection. The second follows from $e^{\tau y}/(1-e^y)=B_\tau(y)-1/y$ (\lc{Bser\_KK}, the
+general-$\tau$ version of the identity \lc{B0\_KK} used for Pick). In it the edge functions are
+$\mu_{e_i}=B_{\tau_2}(h_a)$ and $\mu_{e_{i-1}}=B_{\tau_1}(h_b)$ with
+\[h_a=\la\xi,b\ra+\kappa_a\la\xi,a\ra,\quad h_b=\la\xi,a\ra+\kappa_b\la\xi,b\ra,\qquad
+\kappa_a=\frac{\det(w_i,b)}{\det(a,w_i)},\quad\kappa_b=\frac{\det(a,w_{i-1})}{\det(w_{i-1},b)}\]
+(\lc{muEG\_unimodular}, \lc{muEG\_pred\_unimodular}, \lc{kappaA}, \lc{kappaB}); since
+$h_a\equiv\la\xi,b\ra$ mod $\la\xi,a\ra$ and $h_b\equiv\la\xi,a\ra$ mod $\la\xi,b\ra$, the right side is visibly
+divisible by $y_ay_b$, which reproves Theorem E at such a vertex.
+
+\begin{theorem}[V, \lc{coeff\_muV\_unimodular}, \lc{constCoeff\_muV\_unimodular},
+\lc{constCoeff\_muV\_ofScalarProduct}]
+For any complement map,
+\[\mu_v(0)=\big(\tfrac12-\tau_1\big)\big(\tfrac12-\tau_2\big)-\kappa_a\,\frac{b_2(\tau_2)}2-\kappa_b\,\frac{b_2(\tau_1)}2,
+\qquad b_2(\tau)=\tau^2-\tau+\tfrac16,\]
+and for the $Q$-orthogonal complement (\lc{ofScalarProduct}) $\kappa_a=-Q(a,b)/Q(a,a)$ and
+$\kappa_b=-Q(a,b)/Q(b,b)$ (\lc{kappaA\_ofScalarProduct}, \lc{kappaB\_ofScalarProduct}), so that
+\[\mu_v(0)=\big(\tfrac12-\tau_1\big)\big(\tfrac12-\tau_2\big)
++\frac{Q(a,b)}{Q(a,a)}\Big(\tfrac1{12}-\tfrac{\tau_2}2+\tfrac{\tau_2^2}2\Big)
++\frac{Q(a,b)}{Q(b,b)}\Big(\tfrac1{12}-\tfrac{\tau_1}2+\tfrac{\tau_1^2}2\Big).\]
+\end{theorem}
+The proof takes the coefficient of $t^2$ in the second form of U: the left side gives
+$\la\xi,a\ra\la\xi,b\ra\,\mu_v(0)$, the right side $\la\xi,a\ra\la\xi,b\ra$ times the stated
+constant, using only the first two coefficients $B_\tau(0)=\frac12-\tau$ and
+$B_\tau'(0)=-b_2(\tau)/2$ (\lc{coeff\_zero\_Bser}, \lc{coeff\_one\_Bser}); one then cancels
+$\la\xi,a\ra\la\xi,b\ra\ne0$ in the domain $A$. At a unimodular lattice vertex this is
+$\frac14+\frac1{12}\big(\frac{Q(a,b)}{Q(a,a)}+\frac{Q(a,b)}{Q(b,b)}\big)$ (\lc{constCoeff\_muV\_lattice});
+for instance each corner of the unit square contributes $\frac14$ for the standard scalar product.
+
+%%LEAN:IsUnimodular%%
+%%LEAN:boxPt%%
+%%LEAN:boxL_unimodular%%
+%%LEAN:cR_boxPt%%
+%%LEAN:muV_unimodular%%
+%%LEAN:muV_unimodular_PS%%
+%%LEAN:kappaA%%
+%%LEAN:kappaB%%
+%%LEAN:muEG_unimodular%%
+%%LEAN:coeff_muV_unimodular%%
+%%LEAN:constCoeff_muV_unimodular%%
+%%LEAN:ScalarProduct.form%%
+%%LEAN:kappaA_ofScalarProduct%%
+%%LEAN:constCoeff_muV_ofScalarProduct%%
+%%LEAN:constCoeff_muV_lattice%%
+
+%======================================================================
+\section{Relation to the paper; what is not formalized}
+
+\begin{itemize}
+\item \emph{Dimension.} Only $\dim V=2$, $\Lambda=\Z^2$. The general constructions of
+\S4 (the family $\mu_W$ over all quotient spaces, Prop.~4.2) are replaced by the explicit
+functions above: $\mu$ of the polygon itself is $1$, of an edge is $B_\tau$ (eq.~(mudim1bis)), of a
+vertex is $\mu_{v_i}$; the 2D content of Prop.~4.2 is the recursion (\ref{eq:rec}).
+\item \emph{Analytic vs.\ formal.} The paper's $\mu$ are analytic functions near $0$; here they are
+formal power series (Taylor series). Convergence is not formalized and is not needed for
+Thm.~5.2. Likewise $I$ and $S$ are used as elements of fraction fields; integrals over $P$ are
+genuine Lebesgue integrals, entering only through the moments of $P$.
+\item \emph{Complement maps.} The paper's orthogonal projection is replaced by an arbitrary
+complement map; for $\mu_{e_j}$ we use $c(e_j)$ for the edge direction $e_j$.
+\item \emph{Not formalized:} the valuation property of $\mu$ (Prop.~4.7) in general (only its 2D
+core (S), (H) for cones at lattice points, \S\ref{sec:pick}) and Cor.~4.8; the identification
+$\int_P1=\frac12\sum_i\det(v_i,v_{i+1})$;
+the properties of Prop.~4.5 (invariance, equivariance, product rule) and the uniqueness
+statement for the whole family; computability (Thm.~4.12); the Todd class (Thm.~4.13);
+the Ehrhart section~6; the explicit formulas of \S7 for non-unimodular cones (Prop.~7.1; the
+unimodular case is \S\ref{sec:unimod}). The example file only checks
+that the triangle of Example~7.4 satisfies the hypotheses of \lc{Polygon}; nothing is computed.
+\item \emph{Hypotheses.} Polygons are strictly convex (no three collinear vertices) and listed
+counterclockwise; $P$ is defined by its supporting half-planes.
+\end{itemize}
+
+\appendix
+\section{Further Lean statements}
+%%LEAN:diffs%%
+%%LEAN:den%%
+%%LEAN:val_add%%
+%%LEAN:val_of_good%%
+%%LEAN:Lat%%
+%%LEAN:LP%%
+%%LEAN:K%%
+%%LEAN:zz%%
+%%LEAN:FinSupp%%
+%%LEAN:toLP%%
+%%LEAN:Admissible%%
+%%LEAN:latVal_eq%%
+%%LEAN:toQ%%
+%%LEAN:chi%%
+%%LEAN:intDir%%
+%%LEAN:detZ%%
+%%LEAN:boxL%%
+%%LEAN:indL%%
+%%LEAN:diffs_quadrant%%
+%%LEAN:diffs_ind_cone_prim%%
+%%LEAN:genFun_cone%%
+%%LEAN:dot%%
+%%LEAN:para%%
+%%LEAN:Polygon.rbox%%
+%%LEAN:Polygon.D%%
+%%LEAN:castR%%
+%%LEAN:cR%%
+%%LEAN:pt%%
+%%LEAN:MomInt%%
+%%LEAN:ev_mom%%
+%%LEAN:mom_diff%%
+%%LEAN:fInt_cone%%
+%%LEAN:eq_XY_mul_div%%
+%%LEAN:graded_Psi_linL%%
+%%LEAN:map_Psi%%
+%%LEAN:iota_linL%%
+%%LEAN:rq%%
+%%LEAN:aR_eq%%
+%%LEAN:bR_eq%%
+%%LEAN:epsVal_cone_prim%%
+%%LEAN:diffs_coneF%%
+%%LEAN:mem_ray_iff%%
+%%LEAN:detZ_plucker%%
+%%LEAN:diff_rayF%%
+%%LEAN:stdCM%%
+
+\end{document}

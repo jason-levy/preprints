@@ -1,0 +1,7 @@
+PARI stack size set to 400000000 bytes, maximum size set to 400003072
+[V^dual:V] = |det G| = 5120
+lattices so far: 4
+lattices so far: 11
+lattices so far: 15
+lattices so far: 15
+IDX = [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (1, 1), (1, 2), (1, 3), (1, 4), (2, 3), (2, 4), (3, 3), (3, 4), (4, 4)]

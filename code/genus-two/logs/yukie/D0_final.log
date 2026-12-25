@@ -1,0 +1,9 @@
+Sigma_{1,(0)}(R1 Phi221) = -0.78152343282710317295   Sigma_{1,(0)}(R1 hatPhi311) = -2.8876770830605633906
+E_0       = 0.790555312554387
+CT_{s=2} Z_ad(Phi221) = -0.98172644001008   (explicit -1.01151816107866 , incomplete 0.02979172106858 )
+CT_{s=1} Z_ad(Phi311) = -0.78701730407383   (explicit -0.860327316607359 , incomplete 0.07331001253353 )
+beta_0 = -0.490863220005  beta_0' = -0.7870173040738
+D_0^ch/vol = -0.4873252115245    5 D_0^ch/vol = -2.436626057622
+closed-form part of D_0^ch/vol: -0.575531084592301
+   = -3*sqrt(2)*gamma1/10 - 19*pi/40 - 2*sqrt(2)/3 - sqrt(2)*pi/12 - sqrt(2)*EulerGamma/3 - 1/5 - 7*sqrt(2)*EulerGamma*log(2)/20 - 7*sqrt(2)*EulerGamma*log(pi)/40 - EulerGamma/10 - sqrt(2)*EulerGamma**2/16 + log(pi)/10 + log(2)/5 + 7*sqrt(2)*log(pi)**2/80 + 3*sqrt(2)*pi**2/160 + 59*sqrt(2)*log(2)**2/120 + 7*sqrt(2)*log(2)*log(pi)/20 + sqrt(2)*log(pi)/3 + 6*sqrt(2)*log(2)/5
+incomplete part: 0.08820587306782
