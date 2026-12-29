@@ -34,7 +34,6 @@ flowchart LR
     B1 --> B3
     B2 --> B3
     B3 --> B4
-    B2 --> B4
     B1 --> B4
     B4 --> B5
     B3 --> B5
@@ -53,16 +52,9 @@ flowchart LR
     TC --> S3L
   end
   A1 --> B1
-  C3 --> B1
-  C4 --> B1
   A1 --> A2
-  B1 --> A2
-  C1 --> A2
   A1 --> G1
   B1 --> G1
-  A1 --> B3
-  A1 --> B4
-  C2 --> C6
   C3 --> C6
   C4 --> C6
   C5 --> C6
